@@ -6,6 +6,7 @@ import { Building2, ChevronLeft, ChevronRight, LayoutGrid, List, Plus, Search, S
 import { ActionMenu, PURPOSE_LABEL, PropertyCard, Thumb, priceText, useListingActions } from "@/components/PropertyCard";
 import { ButtonLink, EmptyState, Segmented, Select, StatusBadge, cn, useConfirm, useToast } from "@/components/ui";
 import { api } from "@/lib/api";
+import { useCanEdit } from "@/lib/session";
 import { useDebounced, useMeta } from "@/lib/hooks";
 import { ReasonsLine, useReviewConfirm } from "@/components/ReviewDialog";
 import type { Card } from "@/lib/types";
@@ -44,6 +45,7 @@ function Properties() {
   }, [qs, toast]);
   useEffect(() => { setData(null); load(); }, [load]);
   const actionsFor = useListingActions(load, confirm, ask);
+  const canEdit = useCanEdit();
 
   const filtersOn = ["status", "purpose", "type"].some((k) => sp.get(k)) || !!sp.get("q");
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
@@ -57,7 +59,7 @@ function Properties() {
           <h1 className="text-3xl font-bold">My properties</h1>
           <p className="mt-1 text-muted">{data ? `${data.total} listing${data.total === 1 ? "" : "s"}${filtersOn ? " match your filters" : ""}` : "Loading…"}</p>
         </div>
-        <ButtonLink href="/properties/new"><Plus className="size-4" />Add property</ButtonLink>
+        <ButtonLink href="/properties/new" disabled={!canEdit}><Plus className="size-4" />Add property</ButtonLink>
       </div>
 
       <div className="card space-y-3 p-3 sm:p-4">
@@ -96,7 +98,7 @@ function Properties() {
         <div className="card">
           {filtersOn
             ? <EmptyState icon={<SearchX className="size-7" />} title="No listings match" body="Try another search or clear the filters." action={<button onClick={() => { setQ(""); router.replace(path); }} className="font-semibold text-brand-700 hover:underline">Clear filters</button>} />
-            : <EmptyState icon={<Building2 className="size-7" />} title="No properties yet" body="Your listings will appear here. Start with the basics and save a draft anytime." action={<ButtonLink href="/properties/new"><Plus className="size-4" />Add property</ButtonLink>} />}
+            : <EmptyState icon={<Building2 className="size-7" />} title="No properties yet" body="Your listings will appear here. Start with the basics and save a draft anytime." action={<ButtonLink href="/properties/new" disabled={!canEdit}><Plus className="size-4" />Add property</ButtonLink>} />}
         </div>
       ) : view === "grid" ? (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{data.items.map((c) => <PropertyCard key={c.id} c={c} actions={actionsFor(c)} />)}</div>

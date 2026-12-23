@@ -27,9 +27,14 @@ export async function buildApp(d: Deps, opts: { logger?: boolean } = {}) {
 
   app.decorateRequest("user", null);
   app.decorateRequest("admin", null);
-  app.addHook("onRequest", async (req) => {
+  app.addHook("onRequest", async (req, reply) => {
+    // The matched route, not the raw address: "/api/v1/%6Cistings" is decoded to the listings route by the router
+    const route = req.routeOptions.url ?? "";
     req.user = await sessionUser(d.sql, req.cookies[SESSION_COOKIE]);
-    req.admin = req.url.startsWith("/api/v1/admin") ? await adminSession(d.sql, req.cookies[ADMIN_COOKIE]) : null;
+    req.admin = route.startsWith("/api/v1/admin") ? await adminSession(d.sql, req.cookies[ADMIN_COOKIE]) : null;
+    // AUTH-011: until the admin approves the account, listings (and their files) can be looked at but not changed
+    if (req.user && req.user.approvalStatus !== "approved" && req.method !== "GET" && req.method !== "HEAD" && route.startsWith("/api/v1/listings"))
+      return reply.code(403).send({ error: req.user.approvalStatus === "rejected" ? "Your account is not approved" : "Your account is not approved yet" });
   });
   const ad: AppDeps = { ...d, checks: createChecks(d, app.log) };
   app.decorate("checks", ad.checks);

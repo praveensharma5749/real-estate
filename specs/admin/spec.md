@@ -35,5 +35,21 @@ Related ADRs: ADR-0009 (admin accounts, review)
 ## ADM-004 Review history
 ### Scenario
 - THEN every submission and decision is recorded with time, who (owner or admin), the reasons and the note, and shown on the review page
+## ADM-005 Accounts queue (CHG-006)
+### Scenario: new registrations
+- WHEN a seller or broker registers
+- THEN the admin sees them under Accounts → Pending, oldest first, with name, role, email, mobile, registration time and, for brokers, agency, business address, city, phone and RERA number; the Pending count is shown
+### Scenario: other lists
+- THEN the admin can also list Approved and Not approved accounts
+## ADM-006 Approve or reject an account (CHG-006)
+### Scenario: approve
+- WHEN the admin approves a Pending or Not approved account
+- THEN it becomes Approved and the user can use everything at once (next page load)
+### Scenario: reject
+- WHEN the admin rejects a Pending account
+- THEN a reason is required; the account becomes Not approved and the user sees the reason on the dashboard
+### Scenario: history
+- THEN every decision is recorded with time, admin and reason, and shown on the account
 ## Change log
 - CHG-005 2026-12-23: first version
+- CHG-006 2026-12-23: ADM-005 accounts queue, ADM-006 approve / reject accounts

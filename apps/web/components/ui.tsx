@@ -17,7 +17,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLBut
     );
   });
 
-export function ButtonLink({ href, variant, size, className, children }: { href: string; variant?: Variant; size?: Size; className?: string; children: ReactNode }) {
+export function ButtonLink({ href, variant, size, className, children, disabled }: { href: string; variant?: Variant; size?: Size; className?: string; children: ReactNode; disabled?: boolean }) {
+  if (disabled) return <span aria-disabled className={buttonClass(variant, size, cn(className, "cursor-not-allowed opacity-50"))}>{children}</span>;
   return <Link href={href} className={buttonClass(variant, size, className)}>{children}</Link>;
 }
 

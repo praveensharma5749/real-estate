@@ -69,12 +69,6 @@ describe("accounts", () => {
     expect(u.passwordHash).not.toContain("secret123");
   });
 
-  it("AUTH-004 no pending state: a new user can create a listing at once", async () => {
-    const { cookie } = await register(c.app);
-    const res = await post("/listings", { basic: { title: "First flat" } }, cookie);
-    expect(res.statusCode).toBe(201);
-  });
-
   it("AUTH-005 login by email or mobile (+91 format); same message for wrong password and unknown user", async () => {
     await post("/auth/register", regBody({ email: "log@example.com", mobile: "9876543210" }));
     expect((await post("/auth/login", { identifier: "LOG@example.com", password: "secret123" })).statusCode).toBe(200);

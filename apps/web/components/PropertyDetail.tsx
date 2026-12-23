@@ -11,7 +11,7 @@ import { Alert, Badge, Button, ButtonLink, Spinner, StatusBadge, cn, useConfirm,
 import { api, ApiError, documentUrl, imageUrl, posterUrl, videoUrl } from "@/lib/api";
 import { ReviewNotice, submitWithReview, useReviewConfirm } from "./ReviewDialog";
 import { useMeta } from "@/lib/hooks";
-import { useSession } from "@/lib/session";
+import { useCanEdit, useSession } from "@/lib/session";
 import type { ListingDetail, NeedsReview, Status } from "@/lib/types";
 
 export function PropertyDetail({ id }: { id: number }) {
@@ -34,6 +34,7 @@ export function PropertyDetail({ id }: { id: number }) {
   if (l) loaded.current = true;
   useEffect(() => { load(); }, [load]);
   const actionsFor = useListingActions(() => { load(); }, confirm, ask);
+  const canEdit = useCanEdit();
 
   if (missing) return <div className="space-y-4"><Alert tone="error" title="Listing not found">It may have been deleted, or it belongs to another account.</Alert><ButtonLink href="/properties" variant="secondary"><ArrowLeft className="size-4" />My properties</ButtonLink></div>;
   if (!l || !meta) return <div className="grid h-96 place-items-center"><Spinner className="size-7" /></div>;
@@ -74,14 +75,14 @@ export function PropertyDetail({ id }: { id: number }) {
       <div className="flex items-center justify-between gap-3">
         <Link href="/properties" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-ink"><ArrowLeft className="size-4" />My properties</Link>
         <div className="flex items-center gap-2">
-          <ButtonLink href={`/properties/${id}/edit`} variant="secondary" size="sm"><Pencil className="size-4" />Edit</ButtonLink>
+          <ButtonLink href={`/properties/${id}/edit`} variant="secondary" size="sm" disabled={!canEdit}><Pencil className="size-4" />Edit</ButtonLink>
           <ActionMenu actions={actionsFor({ id, title: d.basic.title ?? null, ref: l.ref, status: l.status, purpose: purpose ?? null }).filter((a) => a.label !== "View" && a.label !== "Edit")} />
         </div>
       </div>
 
       {published && l.status === "active" && <Alert tone="success" title="Published">Your listing is now active.</Alert>}
-      <ReviewNotice status={l.status} review={l.review} editHref={`/properties/${id}/edit`} />
-      {l.status === "draft" && (
+      <ReviewNotice status={l.status} review={l.review} editHref={canEdit ? `/properties/${id}/edit` : undefined} />
+      {l.status === "draft" && canEdit && (
         l.publishErrors.length ? (
           <Alert tone="warn" title={`Draft · ${l.publishErrors.length} item${l.publishErrors.length > 1 ? "s" : ""} to complete before publishing`}>
             <ul className="mt-1 list-inside list-disc">{l.publishErrors.slice(0, 5).map((e) => <li key={e.field}>{e.message} <span className="opacity-70">({WIZARD_STEPS.find((s) => s.key === e.step)?.title})</span></li>)}</ul>

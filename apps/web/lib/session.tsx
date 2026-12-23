@@ -8,3 +8,5 @@ export function useSession() {
   if (!s) throw new Error("useSession outside the app shell");
   return s;
 }
+/** AUTH-011: only an approved account can add or change listings. */
+export const useCanEdit = () => useSession().user.approvalStatus === "approved";

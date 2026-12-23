@@ -19,7 +19,8 @@ No buyer role in Phase 1.
 - AUTH-001 A visitor SHALL register as **Seller** or **Broker** with: full name, email, mobile number (Indian 10-digit), password, confirm password, acceptance of terms and privacy notice, and confirmation of being 18 or older. Priority: Must
 - AUTH-002 A broker SHALL also give: agency/company name, business address, city, business phone; optional business email and optional RERA agent registration number. Priority: Must
 - AUTH-003 Email and mobile number SHALL each be unique across accounts; the password SHALL be at least 8 characters with a letter and a number; passwords are stored only as a salted slow hash. Priority: Must
-- AUTH-004 WHEN registration succeeds THE SYSTEM SHALL log the user in at once and open their dashboard. There is NO approval, verification or activation step. Priority: Must
+- AUTH-004 WHEN registration succeeds THE SYSTEM SHALL log the user in, open their dashboard and put the account in the admin's queue as Pending; the admin approves or rejects it with a reason (Not approved). Priority: Must (changed by CHG-006; was: no approval step)
+- AUTH-011 WHILE an account is Pending or Not approved THE SYSTEM SHALL let the user log in and see their dashboard and listings, but SHALL disable and refuse every change (listings, status, uploads) and show the account message. Priority: Must (CHG-006)
 - AUTH-005 A user SHALL log in with email **or** mobile number plus password. Wrong credentials give one generic message (no hint which part was wrong). Priority: Must
 - AUTH-006 After 10 failed logins for one account or IP in 15 minutes, further attempts SHALL be refused for 15 minutes. Priority: Must
 - AUTH-007 A user SHALL request a password reset by email; the email holds a single-use link valid 30 minutes. The response is the same whether or not the email exists. Priority: Must
@@ -73,12 +74,15 @@ No buyer role in Phase 1.
 - ADM-002 The admin SHALL see a queue of listings In review with their reasons, and open each with all media, documents, location and, for same-address flags, a side-by-side comparison. Priority: Must (CHG-005)
 - ADM-003 The admin SHALL approve (listing becomes Active) or reject with at least one reason (listing becomes Changes needed). Priority: Must (CHG-005)
 - ADM-004 Every submission and decision SHALL be recorded with time, actor, reasons and note. Priority: Must (CHG-005)
+- ADM-005 The admin SHALL see new and existing accounts waiting for approval (Pending), with their details, and lists of Approved and Not approved accounts. Priority: Must (CHG-006)
+- ADM-006 The admin SHALL approve an account or reject it with a reason; each decision is recorded. Priority: Must (CHG-006)
 
 ## Business rules
 - BR-001 Listings go live without approval unless flagged (LST-020, LST-021); flagged listings need admin approval (changed by CHG-005; was: no admin approval).
 - BR-002 Master data (categories, types, which fields each type uses, purposes, amenities, statuses, units, facings, ownership types, document types, countries, states, cities, localities) lives in database tables, seeded by migrations; the web app reads it through the API, never hard-codes it.
 - BR-003 Money in whole rupees; areas stored in square feet with the unit the user entered.
 - BR-004 Phone numbers, addresses and exact map pins are never shown to anyone but their owner and the admin in Phase 1.
+- BR-006 Account statuses: Pending, Approved, Not approved. Only Approved accounts can change listings or upload (CHG-006).
 - BR-005 Listing statuses: Draft, In review, Changes needed, Active, Inactive, Sold, Rented. Deleted listings are removed.
 - BR-006 Phase 1 language: English. Money format Indian (₹42 lakh, ₹1.2 Cr, ₹14,000).
 
@@ -96,6 +100,7 @@ AI writing aids; listing limits and freshness pings; Hindi UI.
 - D6 Admin login `admin`, password `12345678` for local development (user); must be changed before launch.
 - D7 Same-address check covers all users' listings; users see only the names of differing details for other users' listings.
 - D8 AI check = labels in the file + Gemini; one video per listing, up to 2 minutes and 100 MB.
+- D9 (CHG-006) Every new seller and broker account needs admin approval; existing accounts too. Waiting accounts can log in but everything is disabled with a message; rejected accounts see "Your account is not approved".
 
 ## Assumptions / Open questions
 - A1 [ASSUMPTION] Locality lists for each seeded city are starter lists (about 15–25 well-known localities per city), to be checked and extended.
@@ -118,3 +123,8 @@ AI writing aids; listing limits and freshness pings; Hindi UI.
 - A18 [ASSUMPTION] Gemini is checked once per uploaded file; a flag stays until the file is deleted (approval does not clear the file's flag, but approved listings do not return to review for the same file).
 - A19 Gemini free tier for now (user, 2026-12-23); Google may use the media; paid tier or another provider before launch (ADR-0009).
 - A20 [ASSUMPTION] Photos uploaded before CHG-005 count as checked (only test data exists).
+- A21 [ASSUMPTION] A Pending or Not approved user can still use Account to change their password and log out.
+- A22 [ASSUMPTION] Listings that already exist keep their status when their owner becomes Pending; the owner just cannot change them until approved. The admin's listing review is unaffected.
+- A23 [ASSUMPTION] A Not approved account can be approved later by the admin (e.g. after the user calls); the user cannot re-apply from the app.
+- A24 [ASSUMPTION] No email or SMS on approval or rejection; the user sees it on the dashboard.
+- A25 [ASSUMPTION] Rejecting needs a reason (free text); approving does not.

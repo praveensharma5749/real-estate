@@ -159,6 +159,49 @@ export async function adminRoutes(app: FastifyInstance, d: AppDeps) {
     return { status: "changes_needed" };
   });
 
+  // ADM-005 accounts waiting for approval (and the other lists)
+  app.get("/admin/accounts", auth, async (req) => {
+    const q = z.object({ status: z.enum(["pending", "approved", "rejected"]).default("pending"), page: z.coerce.number().int().min(1).max(1000).default(1) }).parse(req.query);
+    const [{ total }] = await sql`select count(*)::int as total from users where approval_status = ${q.status}`;
+    const items = await sql`select u.id, r.code as role, u.full_name, u.email, u.mobile, u.created_at, u.approval_status, u.approval_reason,
+        b.agency_name, b.business_address, ci.name as city_name, b.business_phone, b.business_email, b.rera_agent_number,
+        coalesce((select json_agg(json_build_object('action', x.action, 'reason', x.reason, 'createdAt', x.created_at, 'adminUsername', a.username) order by x.id)
+          from account_reviews x join admins a on a.id = x.admin_id where x.user_id = u.id), '[]') as history
+      from users u join roles r on r.id = u.role_id left join broker_profiles b on b.user_id = u.id left join cities ci on ci.id = b.city_id
+      where u.approval_status = ${q.status}
+      order by ${q.status === "pending" ? sql`u.created_at asc` : sql`u.created_at desc`}, u.id
+      limit ${PAGE} offset ${(q.page - 1) * PAGE}`;
+    return { items, total, page: q.page, pageSize: PAGE };
+  });
+
+  // ADM-006
+  app.post("/admin/accounts/:id/approve", auth, async (req, reply) => {
+    const { id } = Id.parse(req.params);
+    const done = await sql.begin(async (tx) => {
+      const [u] = await tx`update users set approval_status = 'approved', approval_reason = null
+        where id = ${id} and approval_status <> 'approved' returning id`;
+      if (u) await tx`insert into account_reviews (user_id, action, admin_id) values (${id}, 'approved', ${req.admin!.id})`;
+      return u ? "ok" : (await tx`select 1 from users where id = ${id}`).length ? "already" : "missing";
+    });
+    if (done === "missing") return reply.code(404).send({ error: "Account not found" });
+    if (done === "already") return reply.code(409).send({ error: "This account is already approved" });
+    return { approvalStatus: "approved" };
+  });
+  app.post("/admin/accounts/:id/reject", auth, async (req, reply) => {
+    const { id } = Id.parse(req.params);
+    const { reason } = z.object({ reason: z.string().trim().max(1000).default("") }).parse(req.body ?? {});
+    if (!reason) return reply.code(400).send({ errors: [{ field: "reason", message: "Write the reason the user will see" }] });
+    const done = await sql.begin(async (tx) => {
+      const [u] = await tx`update users set approval_status = 'rejected', approval_reason = ${reason}
+        where id = ${id} and approval_status = 'pending' returning id`;
+      if (u) await tx`insert into account_reviews (user_id, action, admin_id, reason) values (${id}, 'rejected', ${req.admin!.id}, ${reason})`;
+      return u ? "ok" : (await tx`select 1 from users where id = ${id}`).length ? "not_pending" : "missing";
+    });
+    if (done === "missing") return reply.code(404).send({ error: "Account not found" });
+    if (done === "not_pending") return reply.code(409).send({ error: "This account is not waiting for approval" });
+    return { approvalStatus: "rejected" };
+  });
+
   // ADM-002 media (BR-004: the admin may see everything of a listing)
   app.get("/admin/images/:id", auth, async (req, reply) => {
     const { id } = Id.parse(req.params);

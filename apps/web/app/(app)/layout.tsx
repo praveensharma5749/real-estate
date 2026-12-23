@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Building2, LayoutDashboard, LogOut, Plus, UserRound } from "lucide-react";
 import { Logo } from "@/components/Logo";
+import { AccountNotice } from "@/components/AccountNotice";
 import { Spinner, cn } from "@/components/ui";
 import { api } from "@/lib/api";
 import { SessionCtx } from "@/lib/session";
@@ -35,6 +36,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   if (!user) return <div className="grid min-h-dvh place-items-center"><Spinner className="size-7" /></div>;
   const active = (href: string) => path === href || (href !== "/dashboard" && path.startsWith(href) && !path.startsWith("/properties/new"));
+  const canEdit = user.approvalStatus === "approved";   // AUTH-011
   const initials = user.fullName.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
 
   return (
@@ -44,7 +46,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <aside className="fixed inset-y-0 left-0 z-40 hidden w-[17rem] flex-col border-r border-line bg-white lg:flex">
           <div className="px-6 py-6"><Logo href="/dashboard" /></div>
           <div className="px-4">
-            <Link href="/properties/new" className="flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-700 text-sm font-semibold text-white shadow-glow transition hover:bg-brand-800">
+            <Link href={canEdit ? "/properties/new" : "#"} aria-disabled={!canEdit} onClick={(e) => { if (!canEdit) e.preventDefault(); }}
+              className={cn("flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-700 text-sm font-semibold text-white shadow-glow transition hover:bg-brand-800", !canEdit && "pointer-events-none opacity-50")}>
               <Plus className="size-4" /> Add property
             </Link>
           </div>
@@ -74,13 +77,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <button onClick={logout} className="grid size-10 place-items-center rounded-xl text-muted hover:bg-ink/5" aria-label="Log out"><LogOut className="size-[18px]" /></button>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-16 lg:pt-10">{children}</main>
+        <main className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-16 lg:pt-10"><AccountNotice />{children}</main>
 
         {/* Mobile bottom bar */}
         <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
           <div className="grid grid-cols-4 items-end">
             {[NAV[0], NAV[1]].map(({ href, label, icon: Icon }) => <Tab key={href} href={href} label={label === "My properties" ? "Properties" : label} icon={Icon} on={active(href)} />)}
-            <Link href="/properties/new" className="flex flex-col items-center gap-0.5 pb-2 pt-1 text-[11px] font-medium text-brand-700">
+            <Link href={canEdit ? "/properties/new" : "#"} aria-disabled={!canEdit} onClick={(e) => { if (!canEdit) e.preventDefault(); }}
+              className={cn("flex flex-col items-center gap-0.5 pb-2 pt-1 text-[11px] font-medium text-brand-700", !canEdit && "pointer-events-none opacity-50")}>
               <span className="-mt-5 grid size-12 place-items-center rounded-2xl bg-brand-700 text-white shadow-glow ring-4 ring-white"><Plus className="size-5" /></span>Add
             </Link>
             <Tab href="/account" label="Account" icon={UserRound} on={active("/account")} />

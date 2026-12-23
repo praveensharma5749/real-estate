@@ -30,6 +30,8 @@ erDiagram
   listings ||--o| listing_videos : "0..1 (LST-019)"
   listings ||--o{ listing_reviews : "review history (ADM-004)"
   admins ||--o{ admin_sessions : ""
+  users ||--o{ account_reviews : "approval history (ADM-006)"
+  admins ||--o{ account_reviews : "admin_id"
   admins |o--o{ listing_reviews : "admin_id"
 
   users {
@@ -39,6 +41,15 @@ erDiagram
     citext email UK
     text mobile UK "10 digits, 6-9 start"
     text password_hash "scrypt"
+    text approval_status "pending, approved, rejected (AUTH-004)"
+    text approval_reason "shown while rejected"
+  }
+  account_reviews {
+    bigint id PK
+    bigint user_id FK
+    text action "approved, rejected"
+    bigint admin_id FK
+    text reason
   }
   broker_profiles {
     bigint user_id PK

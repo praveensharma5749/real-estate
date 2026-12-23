@@ -13,6 +13,14 @@ Source: prd.md DSH-001 to DSH-002
 ## DSH-002 Own data only
 ### Scenario: another user's listings
 - THEN they are never counted or shown
+## DSH-004 Account status message (CHG-006)
+### Scenario: pending
+- GIVEN the account is Pending
+- THEN the dashboard shows "Your account is not approved yet. Our team is checking it; you can add and publish properties once it is approved." and Add property / actions are disabled
+### Scenario: not approved
+- GIVEN the account is Not approved
+- THEN the dashboard shows "Your account is not approved" with the admin's reason, and actions stay disabled
 ## Change log
 - CHG-002 2026-12-23: first version
 - CHG-005 2026-12-23: In review and Changes needed counts
+- CHG-006 2026-12-23: DSH-004 account status message
