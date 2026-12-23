@@ -166,7 +166,7 @@ export const CARD = (sql: Sql) => sql`
   (select r.reasons from listing_reviews r where r.listing_id = l.id
      and r.action = case st.code when 'in_review' then 'submitted' when 'changes_needed' then 'rejected' end
      order by r.id desc limit 1) as review_reasons,
-  l.published_at, l.created_at, l.updated_at`;
+  l.possible_duplicate, l.published_at, l.created_at, l.updated_at`;
 export const CARD_FROM = (sql: Sql) => sql`listings l
   join listing_statuses st on st.id = l.status_id
   left join listing_purposes pu on pu.id = l.purpose_id

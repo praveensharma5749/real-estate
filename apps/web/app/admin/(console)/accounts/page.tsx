@@ -1,29 +1,27 @@
 "use client";
 import { Suspense, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Building2, CheckCircle2, ChevronLeft, ChevronRight, Mail, Phone, UserRound, Users, XCircle } from "lucide-react";
+import { Building2, CheckCircle2, ChevronLeft, ChevronRight, Home, Mail, Phone, Search, UserRound, Users, XCircle } from "lucide-react";
 import { Button, Dialog, EmptyState, Segmented, Spinner, Textarea, cn, useToast } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
+import { APPROVAL, type Account, type Approval } from "@/lib/admin";
 
-type Approval = "pending" | "approved" | "rejected";
-interface Account {
-  id: number; role: "seller" | "broker"; fullName: string; email: string; mobile: string; createdAt: string; approvalStatus: Approval; approvalReason: string | null;
-  agencyName: string | null; businessAddress: string | null; cityName: string | null; businessPhone: string | null; businessEmail: string | null; reraAgentNumber: string | null;
-  history: { action: "approved" | "rejected"; reason: string | null; createdAt: string; adminUsername: string }[];
-}
 interface Page { items: Account[]; total: number; page: number; pageSize: number }
-const TABS = [{ value: "pending", label: "Pending" }, { value: "approved", label: "Approved" }, { value: "rejected", label: "Not approved" }];
+const TABS = [{ value: "pending", label: "Pending" }, { value: "approved", label: "Approved" }, { value: "rejected", label: "Not approved" }, { value: "all", label: "All" }];
 const when = (s: string) => new Date(s).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
 
 export default function AccountsPage() { return <Suspense><Accounts /></Suspense>; }
 
-// ADM-005 / ADM-006: new and existing seller and broker accounts waiting for approval.
+// ADM-005 / ADM-006: new and existing seller and broker accounts waiting for approval. ADM-011: all users, search.
 function Accounts() {
   const router = useRouter();
   const path = usePathname();
   const sp = useSearchParams();
   const toast = useToast();
-  const status = (sp.get("status") || "pending") as Approval;
+  const status = (sp.get("status") || "pending") as Approval | "all";
+  const urlQ = sp.get("q") ?? "";
+  const [q, setQ] = useState(urlQ);
   const page = Number(sp.get("page") || 1);
   const [data, setData] = useState<Page | null>(null);
   const [failed, setFailed] = useState(false);
@@ -34,11 +32,16 @@ function Accounts() {
 
   const load = useCallback(() => {
     setFailed(false);
-    api<Page>(`/admin/accounts?status=${status}&page=${page}`).then(setData, () => setFailed(true));
-  }, [status, page]);
+    api<Page>(`/admin/accounts?${new URLSearchParams({ status, page: String(page), ...(urlQ ? { q: urlQ } : {}) })}`).then(setData, () => setFailed(true));
+  }, [status, page, urlQ]);
   useEffect(() => { setData(null); load(); }, [load]);
   const go = (p: Record<string, string>) => { const n = new URLSearchParams(sp); for (const [k, v] of Object.entries(p)) { if (v) n.set(k, v); else n.delete(k); } router.replace(`${path}?${n}`); };
   const refresh = () => { load(); router.refresh(); };
+  useEffect(() => {
+    if (q === urlQ) return;
+    const t = setTimeout(() => go({ q: q.trim(), page: "" }), 350);
+    return () => clearTimeout(t);
+  }, [q]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   async function approve(a: Account) {
     setBusy(a.id);
@@ -65,24 +68,31 @@ function Accounts() {
         </div>
         <Segmented size="sm" value={status} onChange={(v) => go({ status: v === "pending" ? "" : v, page: "" })} options={TABS} />
       </div>
+      <div className="card p-3 sm:p-4"><div className="relative ">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, email or mobile" aria-label="Search accounts"
+            className="h-11 w-full rounded-xl border border-line bg-canvas/50 pl-10 pr-3 text-[15px] placeholder:text-muted/70 focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-100" />
+        </div></div>
 
       {failed ? <p className="card p-6 text-sm text-red-700">Could not load accounts. Refresh to try again.</p>
         : !data ? <div className="grid h-48 place-items-center"><Spinner /></div>
-        : data.items.length === 0 ? <div className="card"><EmptyState icon={<Users className="size-7" />} title="Nothing here" body={status === "pending" ? "No accounts are waiting for approval." : "No accounts in this list."} /></div>
+        : data.items.length === 0 ? <div className="card"><EmptyState icon={<Users className="size-7" />} title="Nothing here" body={urlQ ? "No account matches your search." : status === "pending" ? "No accounts are waiting for approval." : "No accounts in this list."} /></div>
         : (
           <ul className="space-y-3">
             {data.items.map((a) => (
               <li key={a.id} className="card p-5">
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                   <div className="min-w-0 space-y-1 text-sm">
-                    <p className="flex flex-wrap items-center gap-2"><span className="text-base font-semibold">{a.fullName}</span>
-                      <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", a.role === "broker" ? "bg-sky-50 text-sky-800" : "bg-brand-50 text-brand-700")}>{a.role === "broker" ? "Broker" : "Seller"}</span></p>
+                    <p className="flex flex-wrap items-center gap-2"><Link href={`/admin/accounts/${a.id}`} className="text-base font-semibold hover:text-brand-700 hover:underline">{a.fullName}</Link>
+                      <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", a.role === "broker" ? "bg-sky-50 text-sky-800" : "bg-brand-50 text-brand-700")}>{a.role === "broker" ? "Broker" : "Seller"}</span>
+                      {status === "all" && <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", APPROVAL[a.approvalStatus].cls)}>{APPROVAL[a.approvalStatus].label}</span>}</p>
                     <p className="flex items-center gap-1.5 text-muted"><Mail className="size-3.5" />{a.email}<span className="mx-1">·</span><Phone className="size-3.5" />{a.mobile}</p>
                     {a.role === "broker" && (
                       <p className="flex items-start gap-1.5 text-muted"><Building2 className="mt-0.5 size-3.5 shrink-0" />
                         <span>{[a.agencyName, a.businessAddress, a.cityName].filter(Boolean).join(", ")} · {a.businessPhone}{a.businessEmail ? ` · ${a.businessEmail}` : ""}{a.reraAgentNumber ? ` · RERA ${a.reraAgentNumber}` : " · no RERA number"}</span></p>
                     )}
-                    <p className="flex items-center gap-1.5 text-xs text-muted"><UserRound className="size-3.5" />Registered {when(a.createdAt)}</p>
+                    <p className="flex items-center gap-1.5 text-xs text-muted"><UserRound className="size-3.5" />Registered {when(a.createdAt)}<span className="mx-1">·</span>
+                      <Home className="size-3.5" /><Link href={`/admin/accounts/${a.id}`} className="hover:underline">{a.listingCount} listing{a.listingCount === 1 ? "" : "s"}</Link></p>
                     {a.approvalStatus === "rejected" && a.approvalReason && <p className="text-red-700">Reason given: {a.approvalReason}</p>}
                     {a.history.length > 0 && (
                       <ul className="mt-2 space-y-0.5 border-l-2 border-line pl-3 text-xs text-muted">

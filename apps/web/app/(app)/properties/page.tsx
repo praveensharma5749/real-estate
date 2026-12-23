@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 import { useCanEdit } from "@/lib/session";
 import { useDebounced, useMeta } from "@/lib/hooks";
 import { ReasonsLine, useReviewConfirm } from "@/components/ReviewDialog";
+import { DuplicateTag } from "@/components/Compare";
 import type { Card } from "@/lib/types";
 
 interface Page { items: Card[]; total: number; page: number; pageSize: number }
@@ -124,7 +125,7 @@ function Properties() {
                   </td>
                   <td className="hidden px-3 md:table-cell"><p>{c.typeName ?? "—"}</p><p className="text-xs text-muted">{c.purpose ? PURPOSE_LABEL[c.purpose] : ""}</p></td>
                   <td className="hidden px-3 font-semibold text-brand-800 md:table-cell">{priceText(c)}</td>
-                  <td className="hidden max-w-56 px-3 md:table-cell"><StatusBadge status={c.status} /><ReasonsLine status={c.status} reasons={c.reviewReasons} className="mt-1" /></td>
+                  <td className="hidden max-w-56 px-3 md:table-cell"><StatusBadge status={c.status} /><ReasonsLine status={c.status} reasons={c.reviewReasons} className="mt-1" />{c.possibleDuplicate && <DuplicateTag className="mt-1" />}</td>
                   <td className="hidden px-3 text-muted md:table-cell">{new Date(c.updatedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</td>
                   <td className="px-3 text-right"><ActionMenu actions={actionsFor(c)} className="inline-block" /></td>
                 </tr>

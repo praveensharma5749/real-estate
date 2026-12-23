@@ -1,22 +1,34 @@
 "use client";
 import { useCallback, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, Clock, Loader2, ShieldCheck, Sparkles } from "lucide-react";
-import { Button, Dialog, cn } from "./ui";
-import type { AiStatus, NeedsReview, Review, Status } from "@/lib/types";
+import { AlertTriangle, ArrowRight, Clock, Copy, Loader2, ShieldCheck, Sparkles } from "lucide-react";
+import { Button, Checkbox, Dialog, Spinner, cn } from "./ui";
+import { CompareTable, DuplicateTag } from "./Compare";
+import { api } from "@/lib/api";
+import type { AiStatus, Comparison, NeedsReview, Review, Status } from "@/lib/types";
 
-/** LST-013 / LST-021: before a listing goes to In review the user sees why, and what differs from listings at the same address. */
+/**
+ * LST-013 / LST-021 to LST-024: before a listing goes to In review the user sees why, and can compare it with possible
+ * duplicates. When it is at the same address as one of their own listings (LST-022) they must tick that they checked.
+ */
 export function useReviewConfirm() {
   const [state, setState] = useState<{ nr: NeedsReview; resolve: (v: boolean) => void } | null>(null);
-  const ask = useCallback((nr: NeedsReview) => new Promise<boolean>((resolve) => setState({ nr, resolve })), []);
+  const [checked, setChecked] = useState(false);
+  const ask = useCallback((nr: NeedsReview) => new Promise<boolean>((resolve) => { setChecked(false); setState({ nr, resolve }); }), []);
   const close = (v: boolean) => { state?.resolve(v); setState(null); };
+  const own = !!state?.nr.ownDuplicate;
   const node = (
-    <Dialog open={!!state} onClose={() => close(false)} size="lg" title="This listing needs a review before it goes live"
+    <Dialog open={!!state} onClose={() => close(false)} size="lg"
+      title={own ? "You already have a listing at this address" : "This listing needs a review before it goes live"}
       footer={<>
         <Button variant="secondary" onClick={() => close(false)}>Cancel</Button>
-        <Button onClick={() => close(true)}><ShieldCheck className="size-4" />Submit for review</Button>
+        <Button onClick={() => close(true)} disabled={own && !checked}><ShieldCheck className="size-4" />Submit for review</Button>
       </>}>
       {state && <NeedsReviewBody nr={state.nr} />}
+      {own && <div className="mt-4 rounded-2xl border border-line bg-canvas/60 p-4">
+        <Checkbox label="I have checked. Submit it as a possible duplicate" checked={checked} onChange={setChecked}
+          description="It will not be published. Our team will compare both listings and decide." />
+      </div>}
     </Dialog>
   );
   return [ask, node] as const;
@@ -25,22 +37,45 @@ export function useReviewConfirm() {
 function NeedsReviewBody({ nr }: { nr: NeedsReview }) {
   return (
     <div className="space-y-4">
-      <p>Our team will check it and it stays <b>In review</b> until approved. You can still edit it, or cancel and change it first.</p>
+      <p>{nr.ownDuplicate ? <>It cannot be published as it is. </> : null}Our team will check it and it stays <b>In review</b> until approved. You can still edit it, or cancel and change it first.</p>
       <ul className="space-y-1.5 rounded-2xl border border-orange-200 bg-orange-50 p-4 text-orange-950">
         {nr.reasons.map((r) => <li key={r} className="flex items-start gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0" />{r}</li>)}
       </ul>
-      {nr.sameAddress.map((s, i) => (
-        <div key={i} className="rounded-2xl border border-line p-4">
-          <p className="font-semibold text-ink">{s.own ? <>Your listing <span className="font-mono">{s.ref}</span> has this address</> : "A listing by another user has this address"}</p>
-          {s.differences.length === 0 ? <p className="mt-1 text-muted">No differences found.</p>
-            : s.own ? (
-              <table className="mt-2 w-full text-left text-[13px]">
-                <thead className="text-muted"><tr><th className="py-1 font-medium">Detail</th><th className="py-1 font-medium">{s.ref}</th><th className="py-1 font-medium">This listing</th></tr></thead>
-                <tbody className="divide-y divide-line">{s.differences.map((x) => <tr key={x.label}><td className="py-1.5 pr-2">{x.label}</td><td className="py-1.5 pr-2">{x.old}</td><td className="py-1.5 font-semibold text-ink">{x.new}</td></tr>)}</tbody>
-              </table>
-            ) : <p className="mt-1">Different details: <span className="font-medium text-ink">{s.differences.map((x) => x.label).join(", ")}</span></p>}
-        </div>
-      ))}
+      <DuplicateList items={nr.duplicates} />
+    </div>
+  );
+}
+
+/** LST-024: one comparison per matching listing. */
+export function DuplicateList({ items }: { items: Comparison[] }) {
+  return <>{items.map((s, i) => (
+    <section key={i} className="space-y-3 rounded-2xl border border-line p-4">
+      <p className="flex flex-wrap items-center gap-2 font-semibold text-ink"><Copy className="size-4 text-sky-700" />
+        {s.own ? <>Your listing <span className="font-mono">{s.ref}</span> has the same address</> : "A listing by another user has the same address"}</p>
+      <CompareTable rows={s.rows} otherLabel={s.own ? s.ref : "Other listing"} />
+    </section>
+  ))}</>;
+}
+
+/** LST-024 later: the owner of a tagged listing opens the comparison. Only the admin can clear the tag. */
+export function DuplicateCompare({ listingId, className }: { listingId: number; className?: string }) {
+  const [items, setItems] = useState<Comparison[] | null | "error">(null);
+  const [open, setOpen] = useState(false);
+  function show() {
+    setOpen(true); setItems(null);
+    api<{ duplicates: Comparison[] }>(`/listings/${listingId}/duplicates`).then((r) => setItems(r.duplicates), () => setItems("error"));
+  }
+  return (
+    <div className={cn("flex flex-wrap items-center gap-3", className)}>
+      <DuplicateTag />
+      <Button size="sm" variant="secondary" onClick={show}><Copy className="size-3.5" />Compare</Button>
+      <Dialog open={open} onClose={() => setOpen(false)} size="lg" title="Possibly duplicate" footer={<Button variant="secondary" onClick={() => setOpen(false)}>Close</Button>}>
+        <p className="mb-4 text-sm text-muted">Our team will compare these listings. Only they can mark it as not a duplicate.</p>
+        {items === null ? <div className="grid h-32 place-items-center"><Spinner /></div>
+          : items === "error" ? <p className="text-sm text-red-700">Could not load the comparison. Try again.</p>
+          : items.length === 0 ? <p className="text-sm text-muted">No matching listing found any more.</p>
+          : <div className="space-y-4"><DuplicateList items={items} /></div>}
+      </Dialog>
     </div>
   );
 }

@@ -51,6 +51,6 @@ export function loadConfig(): Config {
     photoBlurMin: setting(env.PHOTO_BLUR_MIN, 2.5),
     admin: { username: env.ADMIN_USERNAME || "admin", password: adminPassword },
     // [A19] Gemini free tier for now; the model alias follows Google's current Flash model.
-    gemini: { apiKey: env.GEMINI_API_KEY || undefined, model: env.GEMINI_MODEL || "gemini-flash-latest" },
+    gemini: { apiKey: env.GEMINI_API_KEY || undefined, model: env.GEMINI_MODEL || "gemini-3.5-flash-lite" },
   };
 }

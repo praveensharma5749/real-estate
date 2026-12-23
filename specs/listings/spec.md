@@ -77,7 +77,7 @@ Related ADRs: ADR-0006 (normalised data), ADR-0002 (sharp for images), ADR-0008 
 - WHEN all required fields for the type and purpose are valid, there are 3+ images, no photo or video is flagged (LST-020) and no other listing has the same address (LST-021)
 - THEN the listing becomes Active immediately
 ### Scenario: complete but flagged (CHG-005)
-- WHEN the listing is complete but a photo or the video is flagged, or another listing has the same address
+- WHEN the listing is complete but a photo or the video is flagged, or it is a possible duplicate (LST-021, LST-022)
 - THEN the user sees every reason; on "Submit for review" the listing becomes In review (not live) with those reasons; "Cancel" leaves it as it was
 ### Scenario: checks still running
 - WHEN a photo or the video is still being checked
@@ -165,23 +165,56 @@ Related ADRs: ADR-0006 (normalised data), ADR-0002 (sharp for images), ADR-0008 
 ### Scenario: flagged media on a live listing
 - WHEN a photo or video added to an Active listing is flagged
 - THEN the listing moves to In review with that reason and is not live until approved
-## LST-021 Same address on publish
+## LST-021 Same address as another user's listing (changed by CHG-007)
 ### Scenario: match
-- WHEN the user publishes and another listing that is not a draft (any user, including their own) is in the same locality with the same address after ignoring case, spaces and punctuation
-- THEN the user sees "Another listing has this address" and the names of the details that differ (e.g. "Price, Carpet area, Floor"), or "No differences found"
-### Scenario: own listing
-- WHEN the other listing is the user's own
-- THEN its reference and the old and new value of each differing detail are shown
-### Scenario: another user's listing
-- WHEN the other listing belongs to someone else
-- THEN only the names of the differing details are shown: never its owner, reference, values or photos
+- WHEN the user publishes and another user's listing that is not a draft is in the same locality with the same address after ignoring case, spaces and punctuation
+- THEN the user sees "Possibly duplicate: another listing has this address" with a Compare button (LST-024); on "Submit for review" the listing becomes In review tagged "Possibly duplicate"
 ### Scenario: different flat in the same building
 - WHEN the address differs (e.g. "B-12" and "B-14 Amrapali Marg")
 - THEN it is not a match
 ### Scenario: re-publish of the same listing
 - THEN a listing is never compared with itself
+### Scenario: pair cleared by the admin
+- WHEN the admin marked these two listings "Not a duplicate" (ADM-007)
+- THEN they are not flagged against each other again
+## LST-022 Own listing at the same address (CHG-007)
+### Scenario: blocked
+- GIVEN Praveen has PR-100123 Active at "B-12 Amrapali Marg", Vaishali Nagar
+- WHEN he publishes another listing with the same locality and address (same matching as LST-021)
+- THEN it is not published; he sees "You already have a listing at this address: PR-100123" with Compare and Cancel
+### Scenario: compare and continue
+- WHEN he opens Compare (LST-024), ticks "I have checked. Submit it as a possible duplicate" and chooses "Submit for review"
+- THEN the listing becomes In review tagged "Possibly duplicate" (reason "Same address as your listing PR-100123") and is not live until the admin decides
+### Scenario: no tick
+- THEN "Submit for review" stays disabled until the tick is set
+### Scenario: which of his listings count
+- THEN his listings that are Active, Inactive, In review or Changes needed count; Draft, Sold and Rented do not [ASSUMPTION]
+## LST-023 Same photos (changed by CHG-008)
+### Scenario: same user
+- WHEN Praveen uploads a photo he already used on another of his listings, at any address
+- THEN it is refused at upload as in LST-016 ("You have already used this photo on listing PR-100123"); nothing is flagged because the photo never reaches the second listing
+### Scenario: different users
+- WHEN broker B's listing has a photo that is the same as one on Praveen's listing
+- THEN it is not compared and not flagged (brokers may list the same property, LST-016)
+## LST-024 Compare a possible duplicate (CHG-007)
+### Scenario: table
+- WHEN the user chooses Compare
+- THEN a table shows "This listing" and "Other listing" side by side, one row each for address, locality and the details in A14; rows that differ are highlighted
+### Scenario: other listing is the user's own
+- THEN it shows the other listing's reference and its values
+### Scenario: other listing belongs to someone else
+- THEN each row shows only "Same" or "Different"; never the other listing's owner, reference, values or photos (D7)
+### Scenario: more than one match
+- THEN one table per matching listing, newest first, up to 5 [ASSUMPTION]
+### Scenario: later
+- WHEN the listing is In review or Changes needed with the "Possibly duplicate" tag
+- THEN the owner sees the tag on the listing and can open Compare from it
+### Scenario: only the admin clears it
+- THEN the owner cannot remove the tag or mark the listing "Not a duplicate"
 ## Change log
 - CHG-001 2026-12-22: v1 sale listing (removed)
 - CHG-002 2026-12-23: rewritten for Phase 1 (sale/rent/lease, all categories, wizard)
 - CHG-003 2026-12-23: LST-016 duplicate photos (same user), LST-017 blurry photos, LST-018 pin from address
 - CHG-005 2026-12-23: LST-013 flagged listings go to review; LST-019 video, LST-020 AI check, LST-021 same address
+- CHG-007 2026-12-23: LST-021 other users only, LST-022 own listing at same address, LST-023 same photos, LST-024 compare
+- CHG-008 2026-12-23: LST-023 photos are compared only within the same user's listings (refused at upload, LST-016); other users' photos are never flagged

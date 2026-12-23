@@ -4,7 +4,6 @@ import { codeOf, idOf, type Meta } from "./meta.js";
 import { load } from "./listings.js";
 
 type Tx = Sql;
-export const SAME_ADDRESS = "Another listing has this address";
 export const RESUBMITTED = "Submitted again after changes";
 export const COULD_NOT_RUN = "AI check could not run";
 export const REJECT_REASONS = ["Images are not correct", "Images or video look AI-generated", "Duplicate listing", "Details look wrong"] as const;
@@ -40,18 +39,6 @@ export async function itemReason(sql: Sql, kind: "image" | "video", itemId: numb
 
 export const normAddress = (s: string | undefined | null) => (s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
-/** LST-021: other non-draft listings (any user) in the same locality with the same address. */
-export async function sameAddressRows(sql: Sql, meta: Meta, id: number, input: ListingInput) {
-  const norm = normAddress(input.location.address);
-  if (!input.location.localityId || !norm) return [];
-  return sql`select l.id, l.ref, l.title, l.user_id, s.code as status, r.code as owner_role
-    from listings l join listing_locations lo on lo.listing_id = l.id join listing_statuses s on s.id = l.status_id
-      join users u on u.id = l.user_id join roles r on r.id = u.role_id
-    where lo.locality_id = ${input.location.localityId} and l.id <> ${id} and l.status_id <> ${idOf(meta.statuses, "draft")}
-      and regexp_replace(lower(lo.address), '[^a-z0-9]', '', 'g') = ${norm}
-    order by l.id`;
-}
-
 /** A14: the details compared, with how each is shown. */
 function compared(meta: Meta, i: ListingInput) {
   const name = (list: { id: number; name: string }[], v?: number) => (v === undefined ? undefined : list.find((x) => x.id === v)?.name);
@@ -85,26 +72,76 @@ function compared(meta: Meta, i: ListingInput) {
   ] as [string, unknown, string | undefined][];
 }
 
-/** The details that differ between two listings: [label, shown value in `a`, shown value in `b`]. */
-export function differences(meta: Meta, a: ListingInput, b: ListingInput) {
-  const x = compared(meta, a), y = compared(meta, b);
-  return x.flatMap(([label, va, sa], k) => (va === y[k][1] ? [] : [{ label, a: sa ?? "—", b: y[k][2] ?? "—" }]));
+export const DUP = "Possibly duplicate";
+/** LST-022 (A26): the user's own listings at the same address that block publishing. */
+const OWN_BLOCKING = ["active", "inactive", "in_review", "changes_needed"];
+
+export interface Match {
+  id: number; ref: string; title: string | null; userId: number; status: string; ownerName: string; ownerRole: string;
+  own: boolean;
 }
 
-/** What the owner may see (D7): their own listings with reference and values; others only the names of the details. */
-export async function sameAddressForOwner(sql: Sql, meta: Meta, id: number, input: ListingInput, userId: number) {
-  const rows = await sameAddressRows(sql, meta, id, input);
-  return Promise.all(rows.map(async (r) => {
-    const diff = differences(meta, input, await load(sql, meta, r.id));
-    return r.userId === userId
-      ? { own: true, ref: r.ref as string, differences: diff.map((x) => ({ label: x.label, old: x.b, new: x.a })) }
-      : { own: false, differences: diff.map((x) => ({ label: x.label })) };
+/**
+ * LST-021 / LST-022: listings at the same address this one may duplicate, newest first, with the reasons shown to the user:
+ * other users' non-draft listings, or the user's own live ones (A26). Pairs the admin cleared (ADM-007) are left out.
+ * Photos are not compared here (CHG-008): a user's repeated photo is refused at upload (LST-016), other users' never count.
+ */
+export async function findDuplicates(sql: Sql, id: number, userId: number, input: ListingInput) {
+  const norm = normAddress(input.location.address);
+  if (!input.location.localityId || !norm) return { matches: [] as Match[], reasons: [] as string[] };
+  const cleared = sql`select other_id from duplicate_clears where listing_id = ${id} union select listing_id from duplicate_clears where other_id = ${id}`;
+  const rows = await sql`select l.id, l.ref, l.title, l.user_id, s.code as status, u.full_name as owner_name, r.code as owner_role
+    from listings l join listing_locations lo on lo.listing_id = l.id join listing_statuses s on s.id = l.status_id
+      join users u on u.id = l.user_id join roles r on r.id = u.role_id
+    where lo.locality_id = ${input.location.localityId} and l.id <> ${id} and s.code <> 'draft'
+      and (l.user_id <> ${userId} or s.code in ${sql(OWN_BLOCKING)})
+      and regexp_replace(lower(lo.address), '[^a-z0-9]', '', 'g') = ${norm}
+      and l.id not in (${cleared})
+    order by l.id desc`;
+  const matches: Match[] = rows.map((r) => ({ id: r.id, ref: r.ref, title: r.title, userId: r.userId, status: r.status,
+    ownerName: r.ownerName, ownerRole: r.ownerRole, own: r.userId === userId }));
+  const reasons = matches.filter((x) => x.own).map((x) => `${DUP}: same address as your listing ${x.ref}`);
+  if (matches.some((x) => !x.own)) reasons.push(`${DUP}: another listing has this address`);
+  return { matches, reasons };
+}
+
+/** LST-024: one row per compared detail (address, locality, A14); rows empty on both sides are left out. */
+async function compareRows(sql: Sql, meta: Meta, a: ListingInput, b: ListingInput) {
+  const locIds = [a.location.localityId, b.location.localityId].filter((x): x is number => !!x);
+  const locs = locIds.length ? await sql`select id, name from localities where id in ${sql(locIds)}` : [];
+  const loc = (v?: number) => locs.find((l) => l.id === v)?.name as string | undefined;
+  const head: [string, unknown, string | undefined][][] = [a, b].map((i) => [
+    ["Address", normAddress(i.location.address) || undefined, i.location.address || undefined],
+    ["Locality", i.location.localityId, loc(i.location.localityId)],
+  ]);
+  const x = [...head[0], ...compared(meta, a)], y = [...head[1], ...compared(meta, b)];
+  return x.flatMap(([label, va, sa], k) => (sa === undefined && y[k][2] === undefined ? []
+    : [{ label, this: sa ?? "—", other: y[k][2] ?? "—", same: va === y[k][1] }]));
+}
+
+const LIMIT = 5;   // A29
+
+/** LST-024: what the owner may see (D7): their own listings in full; other users' only Same / Different. */
+export async function ownerComparisons(sql: Sql, meta: Meta, input: ListingInput, matches: Match[]) {
+  return Promise.all(matches.slice(0, LIMIT).map(async (x) => {
+    const rows = await compareRows(sql, meta, input, await load(sql, meta, x.id));
+    return x.own
+      ? { own: true, id: x.id, ref: x.ref, title: x.title, rows }
+      : { own: false, rows: rows.map((r) => ({ label: r.label, same: r.same })) };
   }));
+}
+
+/** ADM-007: the admin sees everything of both listings, for every match (all of them are cleared by "Not a duplicate"). */
+export async function adminComparisons(sql: Sql, meta: Meta, input: ListingInput, matches: Match[]) {
+  return Promise.all(matches.map(async (x) => ({
+    id: x.id, ref: x.ref, title: x.title, status: x.status, owner: { fullName: x.ownerName, role: x.ownerRole }, sameOwner: x.own,
+    rows: await compareRows(sql, meta, input, await load(sql, meta, x.id)),
+  })));
 }
 
 /** LST-013 / MNG-006: the listing waits for the admin, with its reasons (ADM-004 history row). */
 export async function submitForReview(tx: Tx, meta: Meta, id: number, actor: "owner" | "system", reasons: string[], duplicateIds: number[] = []) {
-  await tx`update listings set status_id = ${idOf(meta.statuses, "in_review")} where id = ${id}`;
+  await tx`update listings set status_id = ${idOf(meta.statuses, "in_review")}, possible_duplicate = ${duplicateIds.length > 0} where id = ${id}`;
   await tx`insert into listing_reviews (listing_id, action, actor, reasons, duplicate_ids)
     values (${id}, 'submitted', ${actor}, ${reasons}, ${duplicateIds})`;
 }

@@ -1,90 +1,103 @@
 "use client";
-import { Suspense, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ChevronLeft, ChevronRight, Inbox } from "lucide-react";
-import { EmptyState, Segmented, Select, Spinner, StatusBadge, cn } from "@/components/ui";
+import { ArrowRight, Building2, CircleDot, Copy, Inbox, ShieldCheck, UserRound, Users } from "lucide-react";
+import { EmptyState, cn } from "@/components/ui";
+import { DuplicateTag } from "@/components/Compare";
 import { api } from "@/lib/api";
-import type { Status } from "@/lib/types";
 
-interface Item { id: number; ref: string; title: string | null; status: Status; ownerName: string; ownerRole: "seller" | "broker"; localityName: string | null; cityName: string | null; reasons: string[]; note: string | null; at: string; kinds: string[] }
-interface Page { items: Item[]; total: number; page: number; pageSize: number }
+interface Overview {
+  counts: { inReview: number; possibleDuplicate: number; accountsPending: number; active: number; listings: number; users: number };
+  reviews: { id: number; ref: string; title: string | null; possibleDuplicate: boolean; reasons: string[]; at: string; kinds: string[] }[];
+  accounts: { id: number; fullName: string; role: "seller" | "broker"; createdAt: string }[];
+}
+const when = (s: string) => new Date(s).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
-const KIND_LABEL: Record<string, string> = { ai: "AI flag", duplicate: "Same address", check_failed: "Check could not run", resubmitted: "Submitted again" };
-const TABS = [{ value: "in_review", label: "In review" }, { value: "changes_needed", label: "Changes needed" }, { value: "approved", label: "Recently approved" }];
-
-export default function QueuePage() { return <Suspense><Queue /></Suspense>; }
-
-// ADM-002: listings waiting for the admin, oldest first; other statuses read only.
-function Queue() {
-  const router = useRouter();
-  const path = usePathname();
-  const sp = useSearchParams();
-  const status = sp.get("status") || "in_review";
-  const reason = sp.get("reason") || "";
-  const page = Number(sp.get("page") || 1);
-  const [data, setData] = useState<Page | null>(null);
+// ADM-009: counts and the oldest waiting items, in the seller dashboard's style (ADM-008).
+export default function OverviewPage() {
+  const [d, setD] = useState<Overview | null>(null);
   const [failed, setFailed] = useState(false);
-  const set = (p: Record<string, string>) => {
-    const n = new URLSearchParams(sp);
-    for (const [k, v] of Object.entries(p)) { if (v) n.set(k, v); else n.delete(k); }
-    if (!("page" in p)) n.delete("page");
-    router.replace(`${path}?${n}`);
-  };
-  useEffect(() => {
-    setData(null); setFailed(false);
-    const q = new URLSearchParams({ status, page: String(page), ...(reason && status === "in_review" ? { reason } : {}) });
-    api<Page>(`/admin/reviews?${q}`).then(setData, () => setFailed(true));
-  }, [status, reason, page]);
-  const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+  useEffect(() => { api<Overview>("/admin/overview").then(setD, () => setFailed(true)); }, []);
+
+  const hour = new Date().getHours();
+  const greet = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const stats = [
+    { k: "inReview", label: "In review", icon: Inbox, href: "/admin/reviews", main: true },
+    { k: "possibleDuplicate", label: "Possibly duplicate", icon: Copy, href: "/admin/reviews?reason=duplicate", dot: "bg-sky-500" },
+    { k: "accountsPending", label: "Accounts pending", icon: UserRound, href: "/admin/accounts", dot: "bg-orange-500" },
+    { k: "active", label: "Active listings", icon: CircleDot, href: "/admin/listings?status=active", dot: "bg-emerald-500" },
+    { k: "listings", label: "All listings", icon: Building2, href: "/admin/listings", dot: "bg-brand-500" },
+    { k: "users", label: "All users", icon: Users, href: "/admin/accounts?status=all", dot: "bg-slate-400" },
+  ] as const;
 
   return (
-    <div className="animate-fade-up space-y-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <h1 className="text-3xl font-bold">Review queue</h1>
-          <p className="mt-1 text-muted">{data ? `${data.total} listing${data.total === 1 ? "" : "s"}` : "Loading…"}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <Segmented size="sm" value={status} onChange={(v) => set({ status: v === "in_review" ? "" : v, reason: "" })} options={TABS} />
-          {status === "in_review" && <Select aria-label="Reason" className="h-10 w-52" value={reason} onChange={(e) => set({ reason: e.target.value })} placeholder="All reasons"
-            options={Object.entries(KIND_LABEL).map(([value, label]) => ({ value, label }))} />}
-        </div>
+    <div className="animate-fade-up space-y-8">
+      <div>
+        <p className="text-sm font-medium text-muted">{greet}</p>
+        <h1 className="mt-1 text-3xl font-bold sm:text-4xl">Welcome, admin</h1>
+      </div>
+      {failed && <p className="card p-6 text-sm text-red-700">Could not load the overview. Refresh to try again.</p>}
+
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+        {stats.map((s) => (
+          <Link key={s.k} href={s.href} className={cn("relative overflow-hidden rounded-2xl p-5 shadow-soft ring-1 ring-line/70 transition hover:-translate-y-0.5",
+            "main" in s ? "bg-linear-to-br from-brand-600 to-brand-800 text-white" : "bg-white")}>
+            <div className="flex items-center justify-between">
+              <span className={cn("text-sm font-medium", "main" in s ? "text-brand-100" : "text-muted")}>{s.label}</span>
+              <s.icon className={cn("size-[18px]", "main" in s ? "text-sand-300" : "text-muted")} />
+            </div>
+            {d ? <p className="mt-3 font-display text-4xl font-bold">{d.counts[s.k]}</p> : <div className="skeleton mt-4 h-9 w-14" />}
+            {"dot" in s && <span className={`absolute bottom-0 left-5 h-1 w-10 rounded-t-full ${s.dot}`} />}
+          </Link>
+        ))}
       </div>
 
-      <section className="card overflow-hidden">
-        {failed ? <p className="p-6 text-sm text-red-700">Could not load the queue. Refresh to try again.</p>
-          : !data ? <div className="grid h-48 place-items-center"><Spinner /></div>
-          : data.items.length === 0 ? <EmptyState icon={<Inbox className="size-7" />} title="Nothing here" body={status === "in_review" ? "No listings are waiting for review." : "No listings in this list."} />
-          : (
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="card min-w-0">
+          <div className="flex items-center justify-between border-b border-line px-5 py-4">
+            <h2 className="text-lg font-semibold">Waiting for review</h2>
+            <Link href="/admin/reviews" className="flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline">Review queue <ArrowRight className="size-3.5" /></Link>
+          </div>
+          {!d ? <Skeleton /> : d.reviews.length === 0 ? <EmptyState icon={<ShieldCheck className="size-7" />} title="All clear" body="No listings are waiting for review." /> : (
             <ul className="divide-y divide-line">
-              {data.items.map((x) => (
-                <li key={x.id}>
-                  <Link href={`/admin/listings/${x.id}`} className="flex flex-col gap-2 px-5 py-4 transition hover:bg-canvas/60 sm:flex-row sm:items-center sm:gap-5">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold">{x.title || "Untitled"}</p>
-                      <p className="truncate text-sm text-muted"><span className="font-mono">{x.ref}</span> · {x.ownerRole === "broker" ? "Broker" : "Seller"} {x.ownerName} · {[x.localityName, x.cityName].filter(Boolean).join(", ") || "No location"}</p>
-                      {x.kinds.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{x.kinds.map((k) => <span key={k} className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", k === "duplicate" ? "bg-sky-50 text-sky-800" : k === "resubmitted" ? "bg-ink/5 text-ink-soft" : "bg-orange-50 text-orange-800")}>{KIND_LABEL[k]}</span>)}</div>}
-                      {status !== "in_review" && (x.reasons.length > 0 || x.note) && <p className="mt-1 line-clamp-1 text-xs text-muted">{[...x.reasons, x.note].filter(Boolean).join(" · ")}</p>}
-                    </div>
-                    <div className="flex items-center gap-3 text-sm text-muted sm:flex-col sm:items-end sm:gap-1">
-                      <StatusBadge status={x.status} />
-                      <span>{status === "in_review" ? "Submitted" : status === "approved" ? "Approved" : "Sent back"} {new Date(x.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span>
-                    </div>
-                  </Link>
-                </li>
+              {d.reviews.map((x) => (
+                <li key={x.id}><Link href={`/admin/listings/${x.id}`} className="block px-5 py-3.5 transition hover:bg-canvas/60">
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="truncate font-semibold">{x.title || "Untitled"}</p>
+                    <span className="shrink-0 text-xs text-muted">{when(x.at)}</span>
+                  </div>
+                  <p className="font-mono text-[11px] text-muted">{x.ref}</p>
+                  {x.possibleDuplicate && <DuplicateTag className="mt-1.5" />}
+                  {x.reasons.length > 0 && <p className="mt-1 line-clamp-1 text-xs text-orange-800">{x.reasons.join(" · ")}</p>}
+                </Link></li>
               ))}
             </ul>
           )}
-      </section>
+        </section>
 
-      {data && pages > 1 && (
-        <div className="flex items-center justify-center gap-2 text-sm">
-          <button disabled={page <= 1} onClick={() => set({ page: String(page - 1) })} className="grid size-9 place-items-center rounded-lg ring-1 ring-line disabled:opacity-40" aria-label="Previous page"><ChevronLeft className="size-4" /></button>
-          <span>Page {page} of {pages}</span>
-          <button disabled={page >= pages} onClick={() => set({ page: String(page + 1) })} className="grid size-9 place-items-center rounded-lg ring-1 ring-line disabled:opacity-40" aria-label="Next page"><ChevronRight className="size-4" /></button>
-        </div>
-      )}
+        <section className="card min-w-0">
+          <div className="flex items-center justify-between border-b border-line px-5 py-4">
+            <h2 className="text-lg font-semibold">Accounts waiting for approval</h2>
+            <Link href="/admin/accounts" className="flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline">Accounts <ArrowRight className="size-3.5" /></Link>
+          </div>
+          {!d ? <Skeleton /> : d.accounts.length === 0 ? <EmptyState icon={<Users className="size-7" />} title="All clear" body="No accounts are waiting for approval." /> : (
+            <ul className="divide-y divide-line">
+              {d.accounts.map((a) => (
+                <li key={a.id}><Link href={`/admin/accounts/${a.id}`} className="flex items-center gap-3 px-5 py-3.5 transition hover:bg-canvas/60">
+                  <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-sm font-bold text-brand-700">{a.fullName.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase()}</div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold">{a.fullName}</p>
+                    <p className="text-xs text-muted">{a.role === "broker" ? "Broker" : "Seller"} · registered {when(a.createdAt)}</p>
+                  </div>
+                  <ArrowRight className="size-4 text-muted" />
+                </Link></li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
+
+const Skeleton = () => <div className="space-y-3 p-5">{[0, 1, 2].map((i) => <div key={i} className="space-y-2"><div className="skeleton h-4 w-2/3" /><div className="skeleton h-3 w-1/3" /></div>)}</div>;

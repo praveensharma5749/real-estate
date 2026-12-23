@@ -7,6 +7,7 @@ import { StatusBadge, cn, useToast } from "./ui";
 import { api, ApiError, imageUrl } from "@/lib/api";
 import type { Card, NeedsReview, Status } from "@/lib/types";
 import { ReasonsLine, submitWithReview } from "./ReviewDialog";
+import { DuplicateTag } from "./Compare";
 import { useCanEdit } from "@/lib/session";
 
 export const PURPOSE_LABEL: Record<string, string> = { sale: "For sale", rent: "For rent", lease: "For lease" };
@@ -106,6 +107,7 @@ export function PropertyCard({ c, actions }: { c: Card; actions: ReturnType<Retu
           <h3 className="mt-0.5 line-clamp-1 text-[15px] font-semibold">{c.title || "Untitled draft"}</h3>
           <p className="mt-1 flex items-center gap-1 text-sm text-muted"><MapPin className="size-3.5 shrink-0" /><span className="truncate">{[c.localityName, c.cityName].filter(Boolean).join(", ") || "Location not set"}</span></p>
           <ReasonsLine status={c.status} reasons={c.reviewReasons} className="mt-1.5" />
+          {c.possibleDuplicate && <DuplicateTag className="mt-1.5" />}
           <div className="mt-3 flex items-center gap-3 whitespace-nowrap border-t border-line pt-3 text-xs text-muted">
             {c.typeName && <span className="min-w-0 truncate font-medium text-ink-soft">{c.typeName}</span>}
             {c.bedrooms != null && <span className="flex items-center gap-1"><BedDouble className="size-3.5" />{c.bedrooms} bed</span>}

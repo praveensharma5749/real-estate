@@ -33,6 +33,7 @@ erDiagram
   users ||--o{ account_reviews : "approval history (ADM-006)"
   admins ||--o{ account_reviews : "admin_id"
   admins |o--o{ listing_reviews : "admin_id"
+  listings ||--o{ duplicate_clears : "pairs marked Not a duplicate (ADM-007)"
 
   users {
     bigint id PK
@@ -87,6 +88,7 @@ erDiagram
     smallint status_id FK
     text title
     text description
+    boolean possible_duplicate "tag until the admin clears it (CHG-007)"
     timestamptz published_at
   }
   listing_locations {
@@ -164,12 +166,17 @@ erDiagram
   listing_reviews {
     bigint id PK
     bigint listing_id FK
-    text action "submitted, approved, rejected"
+    text action "submitted, approved, rejected, not_duplicate"
     text actor "owner, system, admin"
     bigint admin_id FK
     text_arr reasons
     text note
-    bigint_arr duplicate_ids "same-address listings"
+    bigint_arr duplicate_ids "possible duplicates (LST-021 to LST-023)"
+  }
+  duplicate_clears {
+    bigint listing_id FK "smaller id"
+    bigint other_id FK "larger id"
+    bigint admin_id FK
   }
   admins {
     bigint id PK

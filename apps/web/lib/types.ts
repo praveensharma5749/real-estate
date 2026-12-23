@@ -19,17 +19,21 @@ export interface Card {
   price: number | null; bedrooms: number | null; area: number | null; areaUnit: string | null;
   coverImageId: number | null; imageCount: number; publishedAt: string | null; createdAt: string; updatedAt: string;
   reviewReasons: string[] | null;   // MNG-006: latest reasons while In review / Changes needed
+  possibleDuplicate: boolean;        // LST-024 / ADM-007: tagged until the admin clears it
 }
 export type AiStatus = "pending" | "clear" | "flagged" | "error";
 export interface ListingImage { id: number; width: number; height: number; isCover: boolean; sortOrder: number; aiStatus: AiStatus; aiReason: string | null }
 export interface ListingVideo { id: number; status: "processing" | "ready" | "failed"; durationSec: number | null; aiStatus: AiStatus; aiReason: string | null; error: string | null }
 export interface Review { reasons: string[]; note: string | null; at: string }
-/** LST-021 (D7): own listings show ref and old/new values; other users' listings only the names of the details. */
-export type SameAddress = { own: true; ref: string; differences: { label: string; old: string; new: string }[] } | { own: false; differences: { label: string }[] };
-export interface NeedsReview { reasons: string[]; sameAddress: SameAddress[] }
+/** LST-024 (D7): own listings show reference and values; other users' listings only Same / Different. */
+export interface CompareRow { label: string; same: boolean; this?: string; other?: string }
+export type Comparison =
+  | { own: true; id: number; ref: string; title: string | null; rows: CompareRow[] }
+  | { own: false; rows: CompareRow[] };
+export interface NeedsReview { reasons: string[]; ownDuplicate: boolean; duplicates: Comparison[] }
 export interface ListingDocument { id: number; documentTypeId: number; typeName: string; originalName: string; mime: string; bytes: number; createdAt: string }
 export interface ListingDetail {
-  id: number; ref: string; status: Status; publishedAt: string | null; createdAt: string; updatedAt: string;
+  id: number; ref: string; status: Status; possibleDuplicate: boolean; publishedAt: string | null; createdAt: string; updatedAt: string;
   data: ListingInput;
   place: { localityName: string; cityId: number; cityName: string; stateId: number; stateName: string; countryId: number; countryName: string } | null;
   images: ListingImage[]; video: ListingVideo | null; documents: ListingDocument[]; publishErrors: FieldError[]; review: Review | null;

@@ -185,7 +185,7 @@ describe("LST-020 AI check", () => {
   });
 });
 
-describe("LST-021 same address on publish", () => {
+describe("LST-021 LST-022 same address on publish", () => {
   it("LST-021 another user's listing: only the names of differing details; nothing about the other listing", async () => {
     const a = await register(c.app);
     const b = await register(c.app);
@@ -198,8 +198,8 @@ describe("LST-021 same address on publish", () => {
     const mine = await create(b.cookie, body);
     for (let i = 0; i < 3; i++) await upload(c.app, b.cookie, mine.id);
     const r = (await req("POST", `/listings/${mine.id}/publish`, b.cookie, {})).json();
-    expect(r.needsReview.reasons).toEqual(["Another listing has this address"]);
-    expect(r.needsReview.sameAddress).toEqual([{ own: false, differences: [{ label: "Price" }, { label: "Floor number" }] }]);
+    expect(r.needsReview.reasons).toEqual(["Possibly duplicate: another listing has this address"]);
+    expect(r.needsReview.duplicates[0].rows.filter((x: any) => !x.same)).toEqual([{ label: "Price", same: false }, { label: "Floor number", same: false }]);
     expect(JSON.stringify(r)).not.toContain(first.ref);
   });
 
@@ -214,7 +214,8 @@ describe("LST-021 same address on publish", () => {
     const again = await create(cookie, body);
     for (let i = 0; i < 3; i++) await upload(c.app, cookie, again.id);
     const r = (await req("POST", `/listings/${again.id}/publish`, cookie, {})).json();
-    expect(r.needsReview.sameAddress).toEqual([{ own: true, ref: first.ref, differences: [{ label: "Price", old: "₹45 lakh", new: "₹48 lakh" }] }]);
+    expect(r.needsReview.duplicates).toEqual([expect.objectContaining({ own: true, ref: first.ref })]);
+    expect(r.needsReview.duplicates[0].rows.filter((x: any) => !x.same)).toEqual([{ label: "Price", this: "₹48 lakh", other: "₹45 lakh", same: false }]);
   });
 
   it("LST-021 drafts are not compared, and a listing is never compared with itself", async () => {
@@ -236,7 +237,7 @@ describe("LST-021 same address on publish", () => {
     data.location.address = "B-12, Amrapali Marg";
     const asked = await req("PUT", `/listings/${second.id}`, a.cookie, data);
     expect(asked.statusCode).toBe(409);
-    expect(asked.json().needsReview.reasons).toEqual(["Another listing has this address"]);
+    expect(asked.json().needsReview.reasons).toEqual([`Possibly duplicate: same address as your listing ${first.ref}`]);
     expect((await listing(a.cookie, second.id)).data.location.address).toBe("C-5, Gandhi Path");
     expect((await req("PUT", `/listings/${second.id}?confirm=1`, a.cookie, data)).statusCode).toBe(200);
     expect(await status(second.id)).toBe("in_review");
@@ -284,7 +285,7 @@ describe("MNG-003 MNG-006 DSH-001 owner view of review", () => {
     const theirs = await readyFlat(b.cookie);
     await req("POST", `/listings/${theirs.id}/publish`, b.cookie, { confirm: true });
     const r = (await req("POST", `/listings/${mine.id}/status`, a.cookie, { status: "active" })).json();
-    expect(r.needsReview.reasons).toEqual(["Another listing has this address"]);
+    expect(r.needsReview.reasons).toEqual(["Possibly duplicate: another listing has this address"]);
     expect(await status(mine.id)).toBe("inactive");
     expect((await req("POST", `/listings/${mine.id}/status`, a.cookie, { status: "active", confirm: true })).json().status).toBe("in_review");
   });
@@ -395,7 +396,8 @@ describe("ADM-002 ADM-003 ADM-004 review", () => {
     const { cookie } = await adminLogin();
     expect((await req("GET", "/admin/reviews?reason=duplicate", cookie)).json().total).toBe(1);
     const page = (await req("GET", `/admin/listings/${dup.id}`, cookie)).json();
-    expect(page.sameAddress).toEqual([expect.objectContaining({ id: first.id, ref: first.ref, differences: [{ label: "Price", this: "₹50 lakh", other: "₹45 lakh" }] })]);
+    expect(page.duplicates).toEqual([expect.objectContaining({ id: first.id, ref: first.ref })]);
+    expect(page.duplicates[0].rows.filter((x: any) => !x.same)).toEqual([{ label: "Price", this: "₹50 lakh", other: "₹45 lakh", same: false }]);
   });
 
   it("ADM-003 approve makes it Active; reject needs a reason and the owner sees it; history is kept", async () => {

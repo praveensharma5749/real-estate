@@ -143,7 +143,7 @@ export function MediaStep({ meta, d, update, errors, listingId, images, setImage
         </div>
 
         {images.length > 0 && (
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <ul className="grid grid-cols-2 items-start gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {images.map((img, i) => (
               <li key={img.id} draggable onDragStart={() => setDrag(i)} onDragEnd={() => setDrag(null)}
                 onDragOver={(e) => { if (drag !== null) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); if (drag !== null) move(drag, i); setDrag(null); }}

@@ -9,7 +9,7 @@ import { ActionMenu, PURPOSE_LABEL, Thumb, useListingActions } from "./PropertyC
 import { MapPin as MapView } from "./MapPin";
 import { Alert, Badge, Button, ButtonLink, Spinner, StatusBadge, cn, useConfirm, useToast } from "./ui";
 import { api, ApiError, documentUrl, imageUrl, posterUrl, videoUrl } from "@/lib/api";
-import { ReviewNotice, submitWithReview, useReviewConfirm } from "./ReviewDialog";
+import { DuplicateCompare, ReviewNotice, submitWithReview, useReviewConfirm } from "./ReviewDialog";
 import { useMeta } from "@/lib/hooks";
 import { useCanEdit, useSession } from "@/lib/session";
 import type { ListingDetail, NeedsReview, Status } from "@/lib/types";
@@ -82,6 +82,7 @@ export function PropertyDetail({ id }: { id: number }) {
 
       {published && l.status === "active" && <Alert tone="success" title="Published">Your listing is now active.</Alert>}
       <ReviewNotice status={l.status} review={l.review} editHref={canEdit ? `/properties/${id}/edit` : undefined} />
+      {l.possibleDuplicate && <DuplicateCompare listingId={l.id} />}
       {l.status === "draft" && canEdit && (
         l.publishErrors.length ? (
           <Alert tone="warn" title={`Draft · ${l.publishErrors.length} item${l.publishErrors.length > 1 ? "s" : ""} to complete before publishing`}>

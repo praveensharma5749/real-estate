@@ -7,6 +7,7 @@ import { ActionMenu, PURPOSE_LABEL, Thumb, priceText, useListingActions } from "
 import { Alert, ButtonLink, EmptyState, StatusBadge, useConfirm, useToast } from "@/components/ui";
 import { api } from "@/lib/api";
 import { ReasonsLine, useReviewConfirm } from "@/components/ReviewDialog";
+import { DuplicateTag } from "@/components/Compare";
 import { useCanEdit, useSession } from "@/lib/session";
 import type { Card } from "@/lib/types";
 
@@ -86,6 +87,7 @@ function Dashboard() {
                       <p className="truncate font-semibold">{c.title || "Untitled draft"}</p>
                       <p className="truncate text-sm text-muted">{[c.typeName, c.purpose && PURPOSE_LABEL[c.purpose], c.localityName].filter(Boolean).join(" · ") || c.ref}</p>
                       <ReasonsLine status={c.status} reasons={c.reviewReasons} className="mt-0.5" />
+                      {c.possibleDuplicate && <DuplicateTag className="mt-1" />}
                     </div>
                     <div className="hidden text-right sm:block">
                       <p className="font-display font-bold text-brand-800">{priceText(c)}</p>

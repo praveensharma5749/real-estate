@@ -59,7 +59,10 @@ No buyer role in Phase 1.
 - LST-018 When a listing has no pin yet, the map pin SHALL be placed automatically from the typed address (falling back to the locality); the user can move it. Priority: Must (CHG-003)
 - LST-019 A listing MAY have one walk-through video (MP4, MOV or WebM; up to 2 minutes and 100 MB), stored as a 720p MP4 with a poster frame; private to the owner and the admin. Priority: Must (CHG-005)
 - LST-020 Every photo and the video SHALL be checked for AI generation (labels in the file, and Gemini); a flagged item is shown to the user while listing, and a listing with flagged media goes to admin review instead of going live. Priority: Must (CHG-005)
-- LST-021 On publish, the listing SHALL be compared with all other non-draft listings in the same locality with the same address; if one matches, the user sees which details differ (values only for their own listings) and the listing goes to admin review. Priority: Must (CHG-005)
+- LST-021 On publish, the listing SHALL be compared with other users' non-draft listings in the same locality with the same address; a match is tagged "Possibly duplicate" and goes to admin review. Priority: Must (CHG-005, changed by CHG-007)
+- LST-022 A user SHALL NOT publish a listing at the same address as one of their own live listings unless they compare the two and confirm; it then goes to admin review tagged "Possibly duplicate". Priority: Must (CHG-007)
+- LST-023 Photos SHALL be compared only within the same user's listings: a repeat is refused at upload (LST-016); photos on other users' listings are never flagged. Priority: Must (CHG-007, changed by CHG-008)
+- LST-024 The user and the admin SHALL be able to compare a possible duplicate with the matching listing in a side-by-side table (users see only Same / Different for other users' listings). Priority: Must (CHG-007)
 
 ## Listing management   (prefix MNG)
 - MNG-001 A user SHALL see all their listings as cards or rows with cover image, title, reference, locality, price, purpose, type and status. Priority: Must
@@ -76,9 +79,14 @@ No buyer role in Phase 1.
 - ADM-004 Every submission and decision SHALL be recorded with time, actor, reasons and note. Priority: Must (CHG-005)
 - ADM-005 The admin SHALL see new and existing accounts waiting for approval (Pending), with their details, and lists of Approved and Not approved accounts. Priority: Must (CHG-006)
 - ADM-006 The admin SHALL approve an account or reject it with a reason; each decision is recorded. Priority: Must (CHG-006)
+- ADM-007 Only the admin SHALL mark a possible duplicate "Not a duplicate"; the pair is not flagged again. Priority: Must (CHG-007)
+- ADM-008 The admin console SHALL use the seller app's layout (left sidebar) and design. Priority: Must (CHG-007)
+- ADM-009 The admin SHALL see an overview with counts and the oldest waiting items. Priority: Must (CHG-007)
+- ADM-010 The admin SHALL see, search and filter all listings (read only). Priority: Must (CHG-007)
+- ADM-011 The admin SHALL see and search all users and open each with their listings. Priority: Must (CHG-007)
 
 ## Business rules
-- BR-001 Listings go live without approval unless flagged (LST-020, LST-021); flagged listings need admin approval (changed by CHG-005; was: no admin approval).
+- BR-001 Listings go live without approval unless flagged (LST-020, LST-021, LST-022); flagged listings need admin approval (changed by CHG-005; was: no admin approval).
 - BR-002 Master data (categories, types, which fields each type uses, purposes, amenities, statuses, units, facings, ownership types, document types, countries, states, cities, localities) lives in database tables, seeded by migrations; the web app reads it through the API, never hard-codes it.
 - BR-003 Money in whole rupees; areas stored in square feet with the unit the user entered.
 - BR-004 Phone numbers, addresses and exact map pins are never shown to anyone but their owner and the admin in Phase 1.
@@ -88,7 +96,7 @@ No buyer role in Phase 1.
 
 ## Not in scope (Phase 1)
 WhatsApp bot and integrations; buyers, buyer search, public listing pages and enquiries; payments and
-subscriptions; admin features beyond reviewing flagged listings (user management, editing listings, KYC); builder inventory; legal sync; loans; ads;
+subscriptions; admin editing or deleting listings and users, KYC; builder inventory; legal sync; loans; ads;
 AI writing aids; listing limits and freshness pings; Hindi UI.
 
 ## Decisions (user, 2026-12-23)
@@ -100,6 +108,7 @@ AI writing aids; listing limits and freshness pings; Hindi UI.
 - D6 Admin login `admin`, password `12345678` for local development (user); must be changed before launch.
 - D7 Same-address check covers all users' listings; users see only the names of differing details for other users' listings.
 - D8 AI check = labels in the file + Gemini; one video per listing, up to 2 minutes and 100 MB.
+- D10 (CHG-007) Duplicates: own same-address listing is blocked until the user compares and confirms; same photos are only checked within one user's listings (refused at upload, CHG-008); both go to the admin as "Possibly duplicate"; only the admin can mark "Not a duplicate"; user and admin can compare. The admin console gets a left sidebar like the seller app, an overview, all listings and all users.
 - D9 (CHG-006) Every new seller and broker account needs admin approval; existing accounts too. Waiting accounts can log in but everything is disabled with a message; rejected accounts see "Your account is not approved".
 
 ## Assumptions / Open questions
@@ -128,3 +137,8 @@ AI writing aids; listing limits and freshness pings; Hindi UI.
 - A23 [ASSUMPTION] A Not approved account can be approved later by the admin (e.g. after the user calls); the user cannot re-apply from the app.
 - A24 [ASSUMPTION] No email or SMS on approval or rejection; the user sees it on the dashboard.
 - A25 [ASSUMPTION] Rejecting needs a reason (free text); approving does not.
+- A26 [ASSUMPTION] (CHG-007) "Own live listing" for LST-022 = Active, Inactive, In review or Changes needed; Draft, Sold and Rented do not block.
+- A27 (removed by CHG-008) Photo matches across users are no longer flagged.
+- A28 [ASSUMPTION] (CHG-007) "Not a duplicate" only removes the tag; the admin still approves or rejects the listing.
+- A29 [ASSUMPTION] (CHG-007) Up to 5 matching listings are compared, newest first.
+- A30 [ASSUMPTION] (CHG-007) The admin's All listings includes drafts; everything there is read only.

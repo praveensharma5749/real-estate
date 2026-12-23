@@ -1,25 +1,29 @@
 "use client";
 import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, FileText, History, MapPin, Undo2, UserRound } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Copy, FileText, History, MapPin, ShieldCheck, Undo2, UserRound } from "lucide-react";
 import type { ListingInput } from "@re/shared";
 import { formatINR } from "@re/shared";
 import { AiFlag } from "@/components/ReviewDialog";
+import { CompareTable, DuplicateTag } from "@/components/Compare";
 import { MapPin as MapView } from "@/components/MapPin";
 import { Alert, Badge, Button, Checkbox, Dialog, Spinner, StatusBadge, Textarea, cn, useToast } from "@/components/ui";
 import { adminUrl, api, ApiError } from "@/lib/api";
 import { useMeta } from "@/lib/hooks";
-import type { AiStatus, Status } from "@/lib/types";
+import type { AiStatus, CompareRow, Status } from "@/lib/types";
 
 interface Img { id: number; isCover: boolean; aiStatus: AiStatus; aiReason: string | null }
 interface Vid { id: number; status: "processing" | "ready" | "failed"; durationSec: number | null; aiStatus: AiStatus; aiReason: string | null; error: string | null }
-interface Same { id: number; ref: string; title: string | null; status: Status; ownerRole: "seller" | "broker"; sameOwner: boolean; differences: { label: string; this: string; other: string }[] }
-interface Hist { action: "submitted" | "approved" | "rejected"; actor: "owner" | "system" | "admin"; reasons: string[]; note: string | null; createdAt: string; adminUsername: string | null }
+interface Dup {
+  id: number; ref: string; title: string | null; status: Status; owner: { fullName: string; role: "seller" | "broker" }; sameOwner: boolean;
+  rows: CompareRow[];
+}
+interface Hist { action: "submitted" | "approved" | "rejected" | "not_duplicate"; actor: "owner" | "system" | "admin"; reasons: string[]; note: string | null; createdAt: string; adminUsername: string | null }
 interface AdminListing {
-  id: number; ref: string; status: Status; publishedAt: string | null; createdAt: string; updatedAt: string;
-  owner: { fullName: string; role: "seller" | "broker"; email: string; mobile: string; agencyName: string | null; reraAgentNumber: string | null };
+  id: number; ref: string; status: Status; possibleDuplicate: boolean; publishedAt: string | null; createdAt: string; updatedAt: string;
+  owner: { id: number; fullName: string; role: "seller" | "broker"; email: string; mobile: string; agencyName: string | null; reraAgentNumber: string | null };
   data: ListingInput; place: { localityName: string; cityName: string; stateName: string } | null;
-  images: Img[]; video: Vid | null; documents: { id: number; typeName: string; originalName: string }[]; history: Hist[]; sameAddress: Same[];
+  images: Img[]; video: Vid | null; documents: { id: number; typeName: string; originalName: string }[]; history: Hist[]; duplicates: Dup[];
 }
 
 // Same list as the API (ADM-003)
@@ -31,7 +35,7 @@ export default function AdminListingPage({ params }: { params: Promise<{ id: str
   const toast = useToast();
   const [l, setL] = useState<AdminListing | null>(null);
   const [missing, setMissing] = useState(false);
-  const [busy, setBusy] = useState<"" | "approve" | "reject">("");
+  const [busy, setBusy] = useState<"" | "approve" | "reject" | "unique">("");
   const [rejecting, setRejecting] = useState(false);
   const [reasons, setReasons] = useState<string[]>([]);
   const [note, setNote] = useState("");
@@ -39,6 +43,13 @@ export default function AdminListingPage({ params }: { params: Promise<{ id: str
 
   const load = useCallback(() => api<AdminListing>(`/admin/listings/${id}`).then(setL, (e) => { if (e instanceof ApiError && e.status === 404) setMissing(true); }), [id]);
   useEffect(() => { load(); }, [load]);
+  // ADM-002: refresh while a photo or the video is still being checked
+  const checking = !!l && (l.images.some((i) => i.aiStatus === "pending") || l.video?.status === "processing" || l.video?.aiStatus === "pending");
+  useEffect(() => {
+    if (!checking) return;
+    const t = setInterval(load, 4000);
+    return () => clearInterval(t);
+  }, [checking, load]);
 
   if (missing) return <Alert tone="error" title="Listing not found">It may have been deleted by its owner.</Alert>;
   if (!l || !meta) return <div className="grid h-96 place-items-center"><Spinner className="size-7" /></div>;
@@ -47,6 +58,13 @@ export default function AdminListingPage({ params }: { params: Promise<{ id: str
     setBusy("approve");
     try { await api(`/admin/listings/${id}/approve`, { body: {} }); toast("Approved. The listing is live."); }
     catch (e) { toast(e instanceof Error ? e.message : "Could not approve", "error"); }
+    finally { setBusy(""); load(); }
+  }
+  // ADM-007: only the admin clears the tag; the listing stays where it is
+  async function notDuplicate() {
+    setBusy("unique");
+    try { await api(`/admin/listings/${id}/not-duplicate`, { body: {} }); toast("Marked as not a duplicate"); }
+    catch (e) { toast(e instanceof Error ? e.message : "Could not update", "error"); }
     finally { setBusy(""); load(); }
   }
   async function reject() {
@@ -77,11 +95,11 @@ export default function AdminListingPage({ params }: { params: Promise<{ id: str
 
   return (
     <div className="animate-fade-up space-y-6">
-      <Link href="/admin" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-ink"><ArrowLeft className="size-4" />Review queue</Link>
+      <Link href={waiting ? "/admin/reviews" : "/admin/listings"} className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-ink"><ArrowLeft className="size-4" />{waiting ? "Review queue" : "Listings"}</Link>
 
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
         <div>
-          <div className="flex flex-wrap items-center gap-2"><StatusBadge status={l.status} />{purpose && <Badge tone="brand">{purpose.name}</Badge>}{type && <Badge>{type.name}</Badge>}<span className="font-mono text-xs text-muted">{l.ref}</span></div>
+          <div className="flex flex-wrap items-center gap-2"><StatusBadge status={l.status} />{l.possibleDuplicate && <DuplicateTag />}{purpose && <Badge tone="brand">{purpose.name}</Badge>}{type && <Badge>{type.name}</Badge>}<span className="font-mono text-xs text-muted">{l.ref}</span></div>
           <h1 className="mt-2 text-2xl font-bold sm:text-3xl">{d.basic.title || "Untitled"}</h1>
           {l.place && <p className="mt-1 flex items-center gap-1.5 text-muted"><MapPin className="size-4" />{[d.location.address, d.location.subLocality, l.place.localityName, l.place.cityName, l.place.stateName].filter(Boolean).join(", ")}</p>}
         </div>
@@ -100,25 +118,34 @@ export default function AdminListingPage({ params }: { params: Promise<{ id: str
         </div>
       )}
 
-      {/* Same address (LST-021): both listings side by side */}
-      {l.sameAddress.map((s) => (
-        <section key={s.id} className="card p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-semibold">Same address as <Link href={`/admin/listings/${s.id}`} className="font-mono text-brand-700 hover:underline">{s.ref}</Link> <span className="font-normal text-muted">· {s.title || "Untitled"} · {s.sameOwner ? "same owner" : `another ${s.ownerRole}`}</span></h2>
-            <StatusBadge status={s.status} />
+      {/* ADM-007: possible duplicates, compared in full */}
+      {l.possibleDuplicate && (
+        <section className="card space-y-4 border-sky-200 p-5 ring-1 ring-sky-200">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div>
+              <h2 className="flex items-center gap-2 font-semibold"><Copy className="size-4 text-sky-700" />Possibly duplicate</h2>
+              <p className="text-sm text-muted">Compare with the listings below. If they are different properties, mark this listing as not a duplicate, then approve or send back as usual.</p>
+            </div>
+            <Button variant="secondary" onClick={notDuplicate} loading={busy === "unique"} disabled={!!busy} className="shrink-0"><ShieldCheck className="size-4" />Not a duplicate</Button>
           </div>
-          {s.differences.length === 0 ? <p className="mt-2 text-sm text-muted">No differences found.</p> : (
-            <table className="mt-3 w-full text-left text-sm">
-              <thead className="text-muted"><tr><th className="py-1.5 font-medium">Detail</th><th className="py-1.5 font-medium">This listing ({l.ref})</th><th className="py-1.5 font-medium">{s.ref}</th></tr></thead>
-              <tbody className="divide-y divide-line">{s.differences.map((x) => <tr key={x.label} className="bg-amber-50/50"><td className="py-2 pr-3">{x.label}</td><td className="py-2 pr-3 font-semibold">{x.this}</td><td className="py-2 font-semibold">{x.other}</td></tr>)}</tbody>
-            </table>
-          )}
+          {l.duplicates.length === 0 && <p className="text-sm text-muted">The matching listing is gone (deleted or changed back to a draft).</p>}
+          {l.duplicates.map((x) => (
+            <div key={x.id} className="space-y-3 rounded-2xl border border-line p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-semibold">Compared with <Link href={`/admin/listings/${x.id}`} className="font-mono text-brand-700 hover:underline">{x.ref}</Link>
+                  <span className="font-normal text-muted"> · {x.title || "Untitled"} · {x.sameOwner ? "same owner" : `${x.owner.role === "broker" ? "broker" : "seller"} ${x.owner.fullName}`}</span></p>
+                <StatusBadge status={x.status} />
+              </div>
+              <p className="text-sm text-muted">Same address</p>
+              <CompareTable rows={x.rows} thisLabel={`This listing (${l.ref})`} otherLabel={x.ref} />
+            </div>
+          ))}
         </section>
-      ))}
+      )}
 
       <section className="card p-5">
         <h2 className="font-semibold">Photos <span className="text-sm font-normal text-muted">({l.images.length})</span></h2>
-        <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <ul className="mt-4 grid grid-cols-2 items-start gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {l.images.map((img, i) => (
             <li key={img.id} className={cn("overflow-hidden rounded-2xl ring-1", img.aiStatus === "clear" ? "ring-line" : "ring-2 ring-orange-300")}>
               <a href={adminUrl.image(img.id)} target="_blank" rel="noreferrer" className="relative block">
@@ -166,7 +193,7 @@ export default function AdminListingPage({ params }: { params: Promise<{ id: str
         <aside className="space-y-4">
           <div className="card p-5 text-sm">
             <p className="flex items-center gap-2 font-semibold"><UserRound className="size-4 text-brand-600" />{l.owner.role === "broker" ? "Broker" : "Seller"}</p>
-            <p className="mt-2 font-medium">{l.owner.fullName}</p>
+            <Link href={`/admin/accounts/${l.owner.id}`} className="mt-2 block font-medium hover:text-brand-700 hover:underline">{l.owner.fullName}</Link>
             <p className="text-muted">{l.owner.email}</p>
             <p className="text-muted">{l.owner.mobile}</p>
             {l.owner.agencyName && <p className="mt-1 text-muted">{l.owner.agencyName}{l.owner.reraAgentNumber ? ` · RERA ${l.owner.reraAgentNumber}` : ""}</p>}
@@ -189,7 +216,7 @@ export default function AdminListingPage({ params }: { params: Promise<{ id: str
             <ol className="mt-3 space-y-3">
               {l.history.map((h, i) => (
                 <li key={i} className="border-l-2 border-line pl-3">
-                  <p className="font-medium">{{ submitted: "Submitted for review", approved: "Approved", rejected: "Sent back" }[h.action]} <span className="font-normal text-muted">by {h.actor === "admin" ? h.adminUsername ?? "admin" : h.actor === "system" ? "the checks" : "the owner"}</span></p>
+                  <p className="font-medium">{{ submitted: "Submitted for review", approved: "Approved", rejected: "Sent back", not_duplicate: "Marked not a duplicate" }[h.action]} <span className="font-normal text-muted">by {h.actor === "admin" ? h.adminUsername ?? "admin" : h.actor === "system" ? "the checks" : "the owner"}</span></p>
                   <p className="text-xs text-muted">{new Date(h.createdAt).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}</p>
                   {h.reasons.length > 0 && <ul className="mt-1 list-inside list-disc text-ink-soft">{h.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
                   {h.note && <p className="mt-1 text-ink-soft">“{h.note}”</p>}

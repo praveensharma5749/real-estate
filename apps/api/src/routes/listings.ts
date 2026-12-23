@@ -6,7 +6,7 @@ import { requireUser } from "../auth.js";
 import { codeOf, idOf, loadMeta } from "../meta.js";
 import { CARD, CARD_FROM, checkPublish, load, prepare, save } from "../listings.js";
 import { BUCKET_DOCS, BUCKET_IMAGES } from "../storage.js";
-import { RESUBMITTED, SAME_ADDRESS, mediaState, normAddress, ownerReview, sameAddressForOwner, sameAddressRows, submitForReview } from "../review.js";
+import { RESUBMITTED, findDuplicates, mediaState, normAddress, ownerComparisons, ownerReview, submitForReview } from "../review.js";
 import type { Sql } from "../db.js";
 
 const IdParam = z.object({ id: z.coerce.number().int().positive() });
@@ -32,7 +32,7 @@ export async function listingRoutes(app: FastifyInstance, d: AppDeps) {
 
   /** MNG-005: the listing must belong to the user, else 404 (no hint that it exists). */
   async function owned(id: number, userId: number, reply: FastifyReply) {
-    const [l] = await sql`select l.id, l.ref, l.status_id, l.purpose_id, l.published_at, l.created_at, l.updated_at
+    const [l] = await sql`select l.id, l.ref, l.status_id, l.purpose_id, l.possible_duplicate, l.published_at, l.created_at, l.updated_at
       from listings l where l.id = ${id} and l.user_id = ${userId}`;
     if (!l) { reply.code(404).send({ error: "Listing not found" }); return null; }
     return l;
@@ -87,7 +87,7 @@ export async function listingRoutes(app: FastifyInstance, d: AppDeps) {
     const documents = await sql`select x.id, x.document_type_id, t.name as type_name, x.original_name, x.mime, x.bytes, x.created_at
       from listing_documents x join document_types t on t.id = x.document_type_id where x.listing_id = ${id} order by x.id`;
     return {
-      id, ref: l.ref, status, publishedAt: l.publishedAt, createdAt: l.createdAt, updatedAt: l.updatedAt,
+      id, ref: l.ref, status, possibleDuplicate: l.possibleDuplicate, publishedAt: l.publishedAt, createdAt: l.createdAt, updatedAt: l.updatedAt,
       data, place: place ?? null, images, video: video ?? null, documents, review: await ownerReview(sql, id, status),
       publishErrors: await checkPublish(sql, meta, id, data, req.user!.role),
     };
@@ -101,22 +101,39 @@ export async function listingRoutes(app: FastifyInstance, d: AppDeps) {
     const meta = await loadMeta(sql);
     const input = await prepare(sql, meta, ListingInput.parse(req.body ?? {}), req.user!.role);
     const { confirm } = z.object({ confirm: z.string().optional() }).parse(req.query);
-    let sameIds: number[] = [];
+    let dup = { matches: [] as Awaited<ReturnType<typeof findDuplicates>>["matches"], reasons: [] as string[] };
     if (codeOf(meta.statuses, l.statusId) === "active") {
       const errors = await checkPublish(sql, meta, id, input, req.user!.role);
       if (errors.length) return reply.code(400).send({ errors, error: "An active listing must stay complete. Fix these or deactivate it first." });
-      // MNG-004 / LST-021: an edit that moves a live listing onto another listing's address
+      // MNG-004 / LST-021 / LST-022: an edit that moves a live listing onto another listing's address
       const [was] = await sql`select locality_id, address from listing_locations where listing_id = ${id}`;
       const moved = !was || was.localityId !== input.location.localityId || normAddress(was.address) !== normAddress(input.location.address);
-      if (moved) sameIds = (await sameAddressRows(sql, meta, id, input)).map((r) => r.id as number);
-      if (sameIds.length && !confirm)
-        return reply.code(409).send({ needsReview: { reasons: [SAME_ADDRESS], sameAddress: await sameAddressForOwner(sql, meta, id, input, req.user!.id) } });
+      if (moved) dup = await findDuplicates(sql, id, req.user!.id, input);
+      if (dup.matches.length && !confirm)
+        return reply.code(409).send({ needsReview: { reasons: dup.reasons, ...(await duplicateView(input, dup.matches)) } });
     }
     await sql.begin(async (tx) => {
       await save(tx as any, meta, id, input);
-      if (sameIds.length) await submitForReview(tx as unknown as Sql, meta, id, "owner", [SAME_ADDRESS], sameIds);
+      if (dup.matches.length) await submitForReview(tx as unknown as Sql, meta, id, "owner", dup.reasons, dup.matches.map((x) => x.id));
     });
-    return { id, ref: l.ref, ...(sameIds.length ? { status: "in_review" } : {}) };
+    return { id, ref: l.ref, ...(dup.matches.length ? { status: "in_review" } : {}) };
+  });
+
+  /** LST-024: what the user sees about possible duplicates. */
+  async function duplicateView(input: ListingInput, matches: Awaited<ReturnType<typeof findDuplicates>>["matches"]) {
+    return { ownDuplicate: matches.some((x) => x.own), duplicates: await ownerComparisons(sql, await loadMeta(sql), input, matches) };
+  }
+
+  // LST-024: compare a listing tagged "Possibly duplicate" (owner only)
+  app.get("/listings/:id/duplicates", async (req, reply) => {
+    const { id } = IdParam.parse(req.params);
+    const l = await owned(id, req.user!.id, reply);
+    if (!l) return;
+    if (!l.possibleDuplicate) return { duplicates: [] };
+    const meta = await loadMeta(sql);
+    const data = await load(sql, meta, id);
+    const { matches } = await findDuplicates(sql, id, req.user!.id, data);
+    return { duplicates: await ownerComparisons(sql, meta, data, matches) };
   });
 
   // LST-013
@@ -145,15 +162,15 @@ export async function listingRoutes(app: FastifyInstance, d: AppDeps) {
     if (errors.length) return reply.code(400).send({ errors });
     if (media.pending) return reply.code(409).send({ error: "Photo and video checks are still running. Try again in a minute." });
     const reasons = [...media.reasons];
-    const same = await sameAddressRows(sql, meta, id, data);
-    if (same.length) reasons.push(SAME_ADDRESS);
+    const dup = await findDuplicates(sql, id, userId, data);   // LST-021 / LST-022
+    reasons.push(...dup.reasons);
     if (current === "changes_needed") reasons.push(RESUBMITTED);
     if (!reasons.length) {
       await sql`update listings set status_id = ${idOf(meta.statuses, "active")}, published_at = coalesce(published_at, now()) where id = ${id}`;
       return { status: "active" };
     }
-    if (!confirm) return { status: current, needsReview: { reasons, sameAddress: await sameAddressForOwner(sql, meta, id, data, userId) } };
-    await sql.begin((tx) => submitForReview(tx as unknown as Sql, meta, id, "owner", reasons, same.map((r) => r.id as number)));
+    if (!confirm) return { status: current, needsReview: { reasons, ...(await duplicateView(data, dup.matches)) } };
+    await sql.begin((tx) => submitForReview(tx as unknown as Sql, meta, id, "owner", reasons, dup.matches.map((x) => x.id)));
     return { status: "in_review", reasons };
   }
 
