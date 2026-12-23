@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+/* ADR-0007 design tokens: deep teal brand, warm sand accent, soft off-white canvas */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --color-brand-50: #eefaf7;
+  --color-brand-100: #d4f2ea;
+  --color-brand-200: #aae3d6;
+  --color-brand-300: #74cbbb;
+  --color-brand-400: #43ad9d;
+  --color-brand-500: #279283;
+  --color-brand-600: #1b756a;
+  --color-brand-700: #185e56;
+  --color-brand-800: #174b46;
+  --color-brand-900: #143e3a;
+  --color-brand-950: #062422;
+
+  --color-sand-50: #fbf8f2;
+  --color-sand-100: #f6eedf;
+  --color-sand-200: #ecdabb;
+  --color-sand-300: #e0c08f;
+  --color-sand-400: #d4a265;
+  --color-sand-500: #c88a45;
+  --color-sand-600: #b2703a;
+  --color-sand-700: #935632;
+
+  --color-ink: #0f1c1b;
+  --color-ink-soft: #34423f;
+  --color-muted: #63716e;
+  --color-line: #e3e7e4;
+  --color-canvas: #f7f6f1;
+
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.125rem;
+  --radius-3xl: 1.5rem;
+
+  --shadow-soft: 0 1px 2px rgb(15 28 27 / 0.04), 0 4px 16px -4px rgb(15 28 27 / 0.08);
+  --shadow-lift: 0 2px 4px rgb(15 28 27 / 0.04), 0 18px 40px -12px rgb(15 28 27 / 0.18);
+  --shadow-glow: 0 10px 30px -10px rgb(27 117 106 / 0.55);
+
+  --animate-fade-up: fade-up 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-toast: toast-in 0.25s ease-out both;
+  @keyframes fade-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @keyframes toast-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body { @apply bg-canvas text-ink font-sans antialiased; font-feature-settings: "cv11", "ss01"; }
+  h1, h2, h3, h4 { @apply font-display tracking-tight text-ink; }
+  :focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
+  input[type="number"]::-webkit-inner-spin-button { opacity: 0.4; }
+}
+
+@layer components {
+  .card { @apply rounded-2xl border border-line bg-white shadow-soft; }
+  .eyebrow { @apply text-xs font-semibold uppercase tracking-[0.14em] text-brand-600; }
+  .skeleton { @apply animate-pulse rounded-lg bg-line/70; }
+}

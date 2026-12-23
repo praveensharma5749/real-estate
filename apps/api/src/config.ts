@@ -1,0 +1,56 @@
+import { existsSync } from "node:fs";
+
+// .env = your own values (loaded first, so it wins); .env.local = local Supabase settings (scripts/local-env.mjs).
+for (const f of [".env", ".env.local"]) if (existsSync(f)) process.loadEnvFile(f);
+const env = process.env;
+/** A number setting; missing, empty or invalid values use the default (so a typo cannot switch a check off). */
+const setting = (v: string | undefined, def: number) => (v && Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : def);
+
+export interface Config {
+  production: boolean;
+  port: number;
+  databaseUrl: string;
+  webBaseUrl: string;            // used in password-reset links
+  supabaseUrl?: string;
+  supabaseServiceKey?: string;
+  smtp: { host: string; port: number; secure: boolean; user?: string; pass?: string; from: string };
+  geocoderUrl: string;           // LST-018 Nominatim (ADR-0008)
+  photoDupMaxDist: number;       // LST-016 fingerprint bits that may differ and still count as the same photo
+  photoBlurMin: number;          // LST-017 lowest sharpness accepted
+  admin: { username: string; password: string };   // ADM-001 (ADR-0009)
+  gemini: { apiKey?: string; model: string };       // LST-020 (ADR-0009)
+}
+export const DEFAULT_ADMIN_PASSWORD = "12345678";
+
+export function loadConfig(): Config {
+  const production = env.NODE_ENV === "production";
+  // [D6] admin / 12345678 is for local development only; production must set its own password.
+  const adminPassword = env.ADMIN_PASSWORD || DEFAULT_ADMIN_PASSWORD;
+  if (production && adminPassword === DEFAULT_ADMIN_PASSWORD) throw new Error("Set ADMIN_PASSWORD: the default admin password is not allowed in production");
+  return {
+    production,
+    port: Number(env.PORT ?? 4000),
+    databaseUrl: env.DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres",
+    webBaseUrl: env.WEB_BASE_URL ?? "http://localhost:3000",
+    supabaseUrl: env.SUPABASE_URL,
+    supabaseServiceKey: env.SUPABASE_SERVICE_ROLE_KEY,
+    smtp: {
+      // Default: Supabase's local test mailbox (view at http://localhost:54324). Set real SMTP before launch.
+      host: env.SMTP_HOST ?? "127.0.0.1",
+      port: Number(env.SMTP_PORT ?? 54325),
+      secure: env.SMTP_SECURE === "true",
+      user: env.SMTP_USER || undefined,
+      pass: env.SMTP_PASS || undefined,
+      from: env.MAIL_FROM ?? "Real Estate IQ <no-reply@realestateiq.local>",
+    },
+    // [ASSUMPTION A11] OpenStreetMap's public Nominatim while developing; set our own Nominatim before launch.
+    geocoderUrl: env.GEOCODER_URL ?? "https://nominatim.openstreetmap.org",
+    // [ASSUMPTION A9] measured in CHG-003: copies differ by ≤ 9 bits, different photos by ≥ 25;
+    // sharp photos score ≥ 10, blurred ≤ 1.8.
+    photoDupMaxDist: setting(env.PHOTO_DUP_MAX_DIST, 10),
+    photoBlurMin: setting(env.PHOTO_BLUR_MIN, 2.5),
+    admin: { username: env.ADMIN_USERNAME || "admin", password: adminPassword },
+    // [A19] Gemini free tier for now; the model alias follows Google's current Flash model.
+    gemini: { apiKey: env.GEMINI_API_KEY || undefined, model: env.GEMINI_MODEL || "gemini-flash-latest" },
+  };
+}

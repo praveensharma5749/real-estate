@@ -1,0 +1,16 @@
+node_modules/
+.env
+.env.*
+!.env.example
+dist/
+build/
+coverage/
+.DS_Store
+.claude/settings.local.json
+.next/
+*.tsbuildinfo
+apps/web/public/maplibre-gl-worker.mjs
+
+# Private requirement documents: kept on this computer only, not on GitHub
+Requirement Documents/
+docs/reference/

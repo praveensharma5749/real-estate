@@ -1,0 +1,19 @@
+{
+  "name": "real-estate",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "db:start": "supabase start -x realtime,imgproxy,postgrest,edge-runtime,logflare,vector,supavisor",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset",
+    "env:local": "node scripts/local-env.mjs",
+    "dev:api": "pnpm --filter @re/api dev",
+    "dev:web": "pnpm --filter @re/web dev",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "devDependencies": {
+    "supabase": "^3.7.0",
+    "typescript": "^5.7.0"
+  }
+}

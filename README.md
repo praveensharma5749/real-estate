@@ -1,2 +1,37 @@
 # real-estate
-Repository for the real estate application
+
+**Real Estate IQ** — Phase 1: a web platform where **property owners (sellers) and brokers** register, list residential,
+commercial and land properties for **sale, rent or lease** through a 7-step wizard, and manage them
+from a dashboard. No buyer side, WhatsApp, enquiries, payments or admin approval in this phase.
+
+Requirements: [docs/product/prd.md](docs/product/prd.md) · Specs: [specs/](specs/) ·
+Plan: [docs/plan/phase1-plan.md](docs/plan/phase1-plan.md) · Decisions: [docs/architecture/adr/](docs/architecture/adr/)
+
+## Run it locally (Windows, Docker Desktop running)
+
+```
+pnpm install
+pnpm db:start          # local Supabase (Postgres, storage, test mailbox) in Docker
+pnpm env:local         # writes apps/api/.env.local with the local settings
+pnpm dev:api           # API on http://localhost:4000   (separate terminal)
+pnpm dev:web           # web on http://localhost:3000   (separate terminal)
+```
+
+- App: **http://localhost:3000** — register as owner or broker, then add a property.
+- Emails (password reset) land in the local test mailbox: **http://localhost:54324**.
+- Photo checks and address lookup (CHG-003, ADR-0008) have settings in `apps/api/.env`: `PHOTO_DUP_MAX_DIST` (default 10), `PHOTO_BLUR_MIN` (default 2.5), `GEOCODER_URL` (default OpenStreetMap's public Nominatim, for development only; set your own Nominatim before launch).
+- Admin review console (CHG-005, ADR-0009): **http://localhost:3000/admin** — local login `admin` / `12345678` (settings `ADMIN_USERNAME`, `ADMIN_PASSWORD`). Listings with flagged photos/video or another listing at the same address wait here until approved.
+- Property video (one per listing, up to 2 minutes and 100 MB) is converted with the bundled ffmpeg; nothing to install.
+- AI-generated check (LST-020): put a free Gemini key from Google AI Studio in `apps/api/.env` as `GEMINI_API_KEY` (optional `GEMINI_MODEL`, default `gemini-flash-latest`). Without a key every photo and video is marked "AI check could not run" and the listing goes to the admin.
+- Database (Supabase Studio): **http://localhost:54323/project/default/database/schemas?schema=public** for the diagram, **/project/default/editor** for tables and rows. Written diagram: [docs/architecture/data-model.md](docs/architecture/data-model.md).
+- Tests: `pnpm test` (creates a separate `re_test` database). Types: `pnpm typecheck`.
+- Reset local data: `pnpm db:reset` (re-applies migrations and master data; deletes all accounts and listings),
+  then restart the API so it recreates the storage buckets.
+
+## Before launch
+- Real email: put SMTP settings in `apps/api/.env` (names in `apps/api/.env.example`).
+- Map tiles: OpenStreetMap's public tiles are for development only (assumption A5).
+- Address lookup: point `GEOCODER_URL` at your own Nominatim (ADR-0008); the public server is for development only.
+- Admin password: set `ADMIN_PASSWORD` in `apps/api/.env`; the API refuses to start in production with the local default.
+- AI check: the Gemini free tier may use uploads to improve Google's products and has low daily limits (ADR-0009, assumption A19); move to a paid key before real users upload.
+- Sender address for emails: set `MAIL_FROM` in `apps/api/.env` (default `no-reply@realestateiq.local` is a placeholder).

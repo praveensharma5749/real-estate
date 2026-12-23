@@ -1,0 +1,9 @@
+packages:
+  - apps/*
+  - packages/*
+allowBuilds:
+  esbuild: true
+  supabase: true
+  sharp: true
+  ffmpeg-static: true
+  protobufjs: false

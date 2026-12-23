@@ -1,0 +1,120 @@
+# PRD: Real estate listing platform — Phase 1 (seller and broker web)
+Source: the "Phase 1 Development" brief of 2026-12-23; draft R1 specs in docs/reference/specs-r1/
+(m0, r1, r2, s01 used for fields and rules); user decisions of 2026-12-23 (see Decisions).
+Replaces the v1 PRD (WhatsApp slice, CHG-001), whose code is removed (CHG-002).
+
+## Roles
+- **Seller** — an individual property owner who lists their own property.
+- **Broker** — a real estate agent who lists properties on behalf of owners; has business details.
+- **Visitor** — anyone on the public landing page.
+- **Admin** — reviews flagged listings and approves or rejects them (CHG-005). No other admin powers in Phase 1.
+No buyer role in Phase 1.
+
+## Landing page   (prefix LND)
+- LND-001 A visitor SHALL see a public landing page with: navigation bar with logo, hero with headline and real estate imagery, what the platform does, platform highlights, benefits for sellers, benefits for brokers, how it works (steps), calls to action, Register and Login buttons, and a footer. Priority: Must
+- LND-002 The landing page SHALL work on desktop, tablet and mobile, and SHALL NOT show any property listings or search (no buyer side in Phase 1). Priority: Must
+- LND-003 Platform highlight numbers on the landing page SHALL NOT be invented; they show only facts (e.g. supported cities, property types) read from master data. Priority: Must
+
+## Accounts and authentication   (prefix AUTH)
+- AUTH-001 A visitor SHALL register as **Seller** or **Broker** with: full name, email, mobile number (Indian 10-digit), password, confirm password, acceptance of terms and privacy notice, and confirmation of being 18 or older. Priority: Must
+- AUTH-002 A broker SHALL also give: agency/company name, business address, city, business phone; optional business email and optional RERA agent registration number. Priority: Must
+- AUTH-003 Email and mobile number SHALL each be unique across accounts; the password SHALL be at least 8 characters with a letter and a number; passwords are stored only as a salted slow hash. Priority: Must
+- AUTH-004 WHEN registration succeeds THE SYSTEM SHALL log the user in at once and open their dashboard. There is NO approval, verification or activation step. Priority: Must
+- AUTH-005 A user SHALL log in with email **or** mobile number plus password. Wrong credentials give one generic message (no hint which part was wrong). Priority: Must
+- AUTH-006 After 10 failed logins for one account or IP in 15 minutes, further attempts SHALL be refused for 15 minutes. Priority: Must
+- AUTH-007 A user SHALL request a password reset by email; the email holds a single-use link valid 30 minutes. The response is the same whether or not the email exists. Priority: Must
+- AUTH-008 WHEN a password is reset or changed THE SYSTEM SHALL end all other sessions of that user. Priority: Must
+- AUTH-009 Sessions SHALL use an http-only cookie; a session lasts 7 days, or 30 days with "Keep me signed in". Logout ends the session. Priority: Must
+- AUTH-010 All dashboard pages and APIs SHALL require login; logged-out visitors are sent to login and returned to the page they wanted. Priority: Must
+
+## Profile   (prefix PRF)
+- PRF-001 A user SHALL view and edit their name and mobile number; brokers also edit their business details. Priority: Must
+- PRF-002 A user SHALL change their email only after entering their current password. Priority: Must
+- PRF-003 A user SHALL change their password by entering the current one. Priority: Must
+- PRF-004 A user SHALL delete their account after typing their password; their listings, images and documents are deleted with it. Priority: Should
+
+## Dashboard   (prefix DSH)
+- DSH-001 After login a user SHALL see a dashboard with a welcome, counts of total, active, draft and inactive listings, their most recently added listings, and a quick "Add property" action. Priority: Must
+- DSH-002 All dashboard numbers and records SHALL come from the database for that user only. Priority: Must
+
+## Listings — create and edit   (prefix LST)
+- LST-001 A user SHALL create a listing in a 7-step wizard: Basic information, Location, Property details, Pricing, Amenities, Images and documents, Review and publish; with a progress indicator. Priority: Must
+- LST-002 Moving between steps SHALL NOT lose entered data; "Save as draft" is available on every step and drafts can be incomplete. Priority: Must
+- LST-003 Basic information: title (10–100 chars), category, property type, purpose (Sale / Rent / Lease, limited to what the type allows), description (optional, max 4000), furnishing (where it applies), availability. Priority: Must
+- LST-004 Location: country, state, city, locality (all from master data), sub-locality (text), complete address, PIN code (6 digits), landmark (optional), and a map pin. Address, PIN and pin are private to the user in Phase 1. Priority: Must
+- LST-005 Property details SHALL show only the fields that apply to the chosen property type, and mark which are required, from master data (e.g. a plot has no bedrooms; an office has no BHK; a flat has floor and total floors). Fields: built-up, carpet, super built-up and plot area with a unit (sq ft, sq m, sq yd, acre); bedrooms, bathrooms, balconies; floor and total floors; property age; facing; covered and open parking spaces; furnishing; construction status and possession date (if under construction); available-from date (rent/lease). Priority: Must
+- LST-006 Carpet area SHALL NOT exceed built-up area, built-up SHALL NOT exceed super built-up; floor SHALL NOT exceed total floors. Priority: Must
+- LST-007 Pricing depends on purpose: **Sale** — expected price, negotiable, maintenance per month (optional), price per area unit shown automatically; **Rent** — monthly rent, security deposit, maintenance per month or "included", negotiable; **Lease** — monthly lease rent, security deposit, lease period and lock-in in months, negotiable. All purposes: optional additional charges (name, amount, one-time / monthly / yearly). Money is whole rupees, shown in lakh/crore style. Priority: Must
+- LST-008 Amenities SHALL be chosen from a database list grouped by kind, filtered to those that apply to the property category. Priority: Must
+- LST-009 Images: upload many at once (JPEG, PNG, WebP; max 10 MB each; max 30 per listing), preview, remove, choose the cover image, reorder. Location data (EXIF/GPS) is removed; images are stored as WebP plus a thumbnail. Priority: Must
+- LST-010 Documents (optional): upload PDF, JPEG or PNG (max 10 MB, max 10 per listing) with a document type from master data; documents are private and only their owner can open them. Priority: Must
+- LST-011 Additional information (optional): ownership type, documentation status, RERA registration number, property identification number (e.g. municipal ID / khasra), remarks. Priority: Must
+- LST-012 A broker's listing SHALL also record the property owner's name and mobile, and a confirmation that the owner authorised the listing. Every listing shows whether it is listed by Seller (owner) or Broker. Priority: Must
+- LST-013 Review and publish SHALL show a full preview. Publishing checks every required field for the type and purpose and at least 3 images; on success the listing becomes **Active** at once, unless a photo or video is flagged (LST-020) or another listing has the same address (LST-021): then it goes to **In review** for the admin (CHG-005). Priority: Must
+- LST-014 Each listing SHALL get a permanent reference like `PR-100001`. Priority: Must
+- LST-015 Every field SHALL be validated on the server with the same rules the form uses; errors show next to the field and on the step that has them. Priority: Must
+- LST-016 A photo SHALL be refused if the same user already has the same photo (even resized or re-saved) on any of their listings. Photos on other users' listings are not compared, because brokers may list the same property. Priority: Must (CHG-003)
+- LST-017 A photo SHALL be refused if it is too blurry, with a reason. Priority: Must (CHG-003)
+- LST-018 When a listing has no pin yet, the map pin SHALL be placed automatically from the typed address (falling back to the locality); the user can move it. Priority: Must (CHG-003)
+- LST-019 A listing MAY have one walk-through video (MP4, MOV or WebM; up to 2 minutes and 100 MB), stored as a 720p MP4 with a poster frame; private to the owner and the admin. Priority: Must (CHG-005)
+- LST-020 Every photo and the video SHALL be checked for AI generation (labels in the file, and Gemini); a flagged item is shown to the user while listing, and a listing with flagged media goes to admin review instead of going live. Priority: Must (CHG-005)
+- LST-021 On publish, the listing SHALL be compared with all other non-draft listings in the same locality with the same address; if one matches, the user sees which details differ (values only for their own listings) and the listing goes to admin review. Priority: Must (CHG-005)
+
+## Listing management   (prefix MNG)
+- MNG-001 A user SHALL see all their listings as cards or rows with cover image, title, reference, locality, price, purpose, type and status. Priority: Must
+- MNG-002 A user SHALL search their listings by title, reference or locality, and filter by property type, purpose and status; with paging and sort (newest, oldest, price). Priority: Must
+- MNG-003 A user SHALL view a listing's full details, edit it (opens the wizard), deactivate/activate it, mark it Sold / Rented, and delete it after confirming. Priority: Must
+- MNG-004 Editing an Active listing SHALL keep it Active only if it still passes the publish checks; otherwise the save is refused with the reasons. Priority: Must
+- MNG-005 A user SHALL only ever see or change their own listings, images and documents; the server checks this on every request (another user's listing answers "not found"). Priority: Must
+- MNG-006 A listing In review or Changes needed SHALL show its status and every reason to its owner; after changes the owner can submit it again. Priority: Must (CHG-005)
+
+## Admin   (prefix ADM)
+- ADM-001 An admin SHALL log in at /admin/login with a username and password, separate from seller/broker accounts; there is no admin sign-up. Priority: Must (CHG-005)
+- ADM-002 The admin SHALL see a queue of listings In review with their reasons, and open each with all media, documents, location and, for same-address flags, a side-by-side comparison. Priority: Must (CHG-005)
+- ADM-003 The admin SHALL approve (listing becomes Active) or reject with at least one reason (listing becomes Changes needed). Priority: Must (CHG-005)
+- ADM-004 Every submission and decision SHALL be recorded with time, actor, reasons and note. Priority: Must (CHG-005)
+
+## Business rules
+- BR-001 Listings go live without approval unless flagged (LST-020, LST-021); flagged listings need admin approval (changed by CHG-005; was: no admin approval).
+- BR-002 Master data (categories, types, which fields each type uses, purposes, amenities, statuses, units, facings, ownership types, document types, countries, states, cities, localities) lives in database tables, seeded by migrations; the web app reads it through the API, never hard-codes it.
+- BR-003 Money in whole rupees; areas stored in square feet with the unit the user entered.
+- BR-004 Phone numbers, addresses and exact map pins are never shown to anyone but their owner and the admin in Phase 1.
+- BR-005 Listing statuses: Draft, In review, Changes needed, Active, Inactive, Sold, Rented. Deleted listings are removed.
+- BR-006 Phase 1 language: English. Money format Indian (₹42 lakh, ₹1.2 Cr, ₹14,000).
+
+## Not in scope (Phase 1)
+WhatsApp bot and integrations; buyers, buyer search, public listing pages and enquiries; payments and
+subscriptions; admin features beyond reviewing flagged listings (user management, editing listings, KYC); builder inventory; legal sync; loans; ads;
+AI writing aids; listing limits and freshness pings; Hindi UI.
+
+## Decisions (user, 2026-12-23)
+- D1 The v1 WhatsApp slice is deleted, not kept (it will be rebuilt on this database in a later phase).
+- D2 Password reset by email (locally a test mailbox; a sending service is needed before launch).
+- D3 Seed major Indian cities with their well-known localities, not Jaipur only.
+- D4 Product name is "Real Estate IQ" (user, 2026-12-23).
+- D5 Only flagged listings (AI-suspected media, same address) wait for admin approval; clean ones go live at once (CHG-005).
+- D6 Admin login `admin`, password `12345678` for local development (user); must be changed before launch.
+- D7 Same-address check covers all users' listings; users see only the names of differing details for other users' listings.
+- D8 AI check = labels in the file + Gemini; one video per listing, up to 2 minutes and 100 MB.
+
+## Assumptions / Open questions
+- A1 [ASSUMPTION] Locality lists for each seeded city are starter lists (about 15–25 well-known localities per city), to be checked and extended.
+- A2 [ASSUMPTION] Email and mobile are not verified by a code in Phase 1 (the brief forbids activation steps); they are checked for format and uniqueness only.
+- A3 [ASSUMPTION] Minimum 3 images to publish (kept from v1); the R1 drafts give no number.
+- A4 [ASSUMPTION] Commercial and land categories are in Phase 1 (the brief asks for offices and plots; the R1 drafts had left commercial for Release 2).
+- A5 [ASSUMPTION] Map tiles from OpenStreetMap while developing; replace before launch (ADR-0003 note kept in ADR-0004).
+- A6 [ASSUMPTION] Landing page photos are royalty-free stock photos stored in the app, with credits.
+- A7 (resolved, see D4) Product name.
+- A8 [ASSUMPTION] The map opens on approximate city centres stored with the city master data (migration 20261223000003).
+- A9 [ASSUMPTION] Duplicate threshold `PHOTO_DUP_MAX_DIST` = 10 of 64 fingerprint bits (measured: copies differ by up to 9, different photos by 25 or more); blur threshold `PHOTO_BLUR_MIN` = 2.5 (measured: sharp photos incl. dark and low-contrast 10–38, slightly soft 3–5, blurred 0.2–1.8). Measured on 6 sample photos; both are settings and should be rechecked with real uploads.
+- A10 [ASSUMPTION] Photos uploaded before CHG-003 have no fingerprint and are not compared (only test data exists).
+- A11 [ASSUMPTION] Address lookup uses the public OpenStreetMap Nominatim server while developing and our own Nominatim before launch (technical design). Indian addresses in OpenStreetMap are often incomplete, so the pin is often at the locality and the user adjusts it.
+- A12 [ASSUMPTION] Photos on the user's listings of any status (including Sold, Rented, Inactive and Draft) block re-use; only deleted photos and listings free them (draft default, approved with CHG-003).
+- A13 [ASSUMPTION] "Same address" = same locality and the same complete address text after ignoring case, spaces and punctuation; typos and different wording are not caught. Drafts are not compared.
+- A14 [ASSUMPTION] Details compared for LST-021: purpose, property type, price or rent, deposit, the four areas, bedrooms, bathrooms, balconies, floor, total floors, furnishing, facing, construction status, sub-locality, PIN, title.
+- A15 [ASSUMPTION] Gemini is asked once per photo and once per video (8 still frames from it); reasons are kept short; settings `GEMINI_API_KEY`, `GEMINI_MODEL`. Without a key every item is "AI check could not run" and flagged.
+- A16 [ASSUMPTION] The seller is told about review results in the app only (no email).
+- A17 [ASSUMPTION] A listing In review can be edited by its owner; editing does not take it out of the queue; the admin sees the latest version.
+- A18 [ASSUMPTION] Gemini is checked once per uploaded file; a flag stays until the file is deleted (approval does not clear the file's flag, but approved listings do not return to review for the same file).
+- A19 Gemini free tier for now (user, 2026-12-23); Google may use the media; paid tier or another provider before launch (ADR-0009).
+- A20 [ASSUMPTION] Photos uploaded before CHG-005 count as checked (only test data exists).
