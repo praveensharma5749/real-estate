@@ -86,7 +86,7 @@ function Accounts() {
                     <p className="flex flex-wrap items-center gap-2"><Link href={`/admin/accounts/${a.id}`} className="text-base font-semibold hover:text-brand-700 hover:underline">{a.fullName}</Link>
                       <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", a.role === "broker" ? "bg-sky-50 text-sky-800" : "bg-brand-50 text-brand-700")}>{a.role === "broker" ? "Broker" : "Seller"}</span>
                       {status === "all" && <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", APPROVAL[a.approvalStatus].cls)}>{APPROVAL[a.approvalStatus].label}</span>}</p>
-                    <p className="flex items-center gap-1.5 text-muted"><Mail className="size-3.5" />{a.email}<span className="mx-1">·</span><Phone className="size-3.5" />{a.mobile}</p>
+                    <p className="flex items-center gap-1.5 text-muted"><Mail className="size-3.5" />{a.email ?? "No email (joined on WhatsApp)"}<span className="mx-1">·</span><Phone className="size-3.5" />{a.mobile}</p>
                     {a.role === "broker" && (
                       <p className="flex items-start gap-1.5 text-muted"><Building2 className="mt-0.5 size-3.5 shrink-0" />
                         <span>{[a.agencyName, a.businessAddress, a.cityName].filter(Boolean).join(", ")} · {a.businessPhone}{a.businessEmail ? ` · ${a.businessEmail}` : ""}{a.reraAgentNumber ? ` · RERA ${a.reraAgentNumber}` : " · no RERA number"}</span></p>

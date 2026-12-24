@@ -8,6 +8,7 @@ Replaces the v1 PRD (WhatsApp slice, CHG-001), whose code is removed (CHG-002).
 - **Broker** — a real estate agent who lists properties on behalf of owners; has business details.
 - **Visitor** — anyone on the public landing page.
 - **Admin** — reviews flagged listings and approves or rejects them (CHG-005). No other admin powers in Phase 1.
+- **Chat user** — anyone who writes to our WhatsApp number (CHG-009). Not a web account; may be an owner, broker, builder, tenant or buyer.
 No buyer role in Phase 1.
 
 ## Landing page   (prefix LND)
@@ -89,6 +90,68 @@ No buyer role in Phase 1.
 - ADM-010 The admin SHALL see, search and filter all listings (read only). Priority: Must (CHG-007)
 - ADM-011 The admin SHALL see and search all users and open each with their listings. Priority: Must (CHG-007)
 
+## WhatsApp channel   (prefix WAC, CHG-009)
+- WAC-001 The API SHALL answer Meta's webhook set-up check only with the right verify token. Priority: Must
+- WAC-002 The API SHALL accept webhook posts only with a valid signature and only for our number. Priority: Must
+- WAC-003 Every incoming message SHALL be saved and acknowledged before any work is done; saved messages survive a restart. Priority: Must
+- WAC-004 A message Meta sends more than once SHALL be handled once. Priority: Must
+- WAC-005 WhatsApp formats SHALL be turned into one internal format, so another channel can use the same flows. Priority: Must
+- WAC-006 A chat user SHALL be recognised by Meta's user ID and/or phone number; either may be missing. Priority: Must
+- WAC-007 One person's messages SHALL be handled in order; failures are retried up to 5 times, then recorded as failed. Priority: Must
+- WAC-008 Outgoing messages SHALL respect WhatsApp's limits for text, buttons and lists. Priority: Must
+- WAC-009 Delivery status and errors SHALL be recorded for every outgoing message. Priority: Must
+- WAC-010 The bot SHALL run locally without a Meta account, keep phone numbers and message text out of logs, and delete chat data on time. Priority: Must
+
+## Conversation engine   (prefix CNV, CHG-009)
+- CNV-001 A first message SHALL get the main menu, or go straight to the choice it clearly names. Priority: Must
+- CNV-002 The bot SHALL ask one question per message and save progress after every step. Priority: Must
+- CNV-003 menu, help, stop, start, agent, login, my data and delete me SHALL work at every step, in English and Hindi. Priority: Must
+- CNV-004 The bot SHALL get consent to a short privacy notice and an 18+ confirmation before collecting anything. Priority: Must
+- CNV-005 Alerts SHALL be a separate yes/no choice that `stop` withdraws at once. Priority: Must
+- CNV-006 Until chat flows exist, each choice SHALL lead to what works today, and say plainly what does not. Priority: Must
+- CNV-007 A chat user SHALL be able to see and delete their chat data from the chat. Priority: Must
+- CNV-008 A chat user SHALL be able to ask for a person, and SHALL NOT be told someone was reached when nobody was. Priority: Must
+- CNV-009 The bot SHALL speak English and Hindi, limit floods, ignore blocked contacts and never store secret answers. Priority: Must
+
+## Notifications   (prefix NTF, CHG-009)
+- NTF-001 A notification SHALL go as a normal message inside the 24-hour window and as an approved template outside it. Priority: Must
+- NTF-002 A notification SHALL be sent only to people who accepted alerts, and SHALL carry a way to stop. Priority: Must
+- NTF-003 Non-urgent notifications SHALL wait during quiet hours. Priority: Must
+- NTF-004 Every outgoing message SHALL be recorded with its category and expected cost. Priority: Must
+- NTF-005 Template sends SHALL stay under Meta's daily limit of different people. Priority: Must
+- NTF-006 The same notification SHALL NOT be sent twice. Priority: Must
+- NTF-007 A person SHALL get at most one marketing notification a day. Priority: Must
+- NTF-008 Template wording SHALL be kept in one place, in English and Hindi, ready to submit to Meta. Priority: Must
+
+## Accounts made in chat   (prefix CAC, CHG-011)
+- CAC-001 A person SHALL make a Seller or Broker account in WhatsApp with a confirmed mobile number and their name, without email or password; it waits for the admin like any other. Priority: Must
+- CAC-002 The mobile number SHALL be confirmed with a 6-digit code sent by SMS and typed in the chat, with limits on tries and codes. Priority: Must
+- CAC-003 WHERE no SMS service is set up, sign-up in chat SHALL be off in production. Priority: Must
+- CAC-004 A chat SHALL be linked to an existing web account only when that account, signed in on the web, confirms it. Priority: Must
+- CAC-005 `login` SHALL give a linked chat user a one-time link that opens their account on the web. Priority: Must
+- CAC-006 Approval, rejection and deletion of a chat account SHALL work from the chat. Priority: Must
+
+## Listing by chat   (prefix CLS, CHG-012)
+- CLS-001 An approved owner or broker SHALL add a property for sale or rent in WhatsApp, answering only the questions its type needs, in English or Hindi. Priority: Must
+- CLS-002 Every answer SHALL be saved at once, and an unfinished listing SHALL be picked up where it stopped. Priority: Must
+- CLS-003 The place SHALL come from a location pin or a typed address. Priority: Must
+- CLS-004 Amounts, areas and dates SHALL be understood in everyday words. Priority: Must
+- CLS-005 Photos sent in chat SHALL pass the same checks as web uploads, with one answer per album. Priority: Must
+- CLS-006 A preview SHALL be shown, and nothing goes live before Publish. Priority: Must
+- CLS-007 A broker's chat listing SHALL be published only after the property owner agrees from their own number. Priority: Must
+- CLS-008 Publishing SHALL follow the web's checks and admin review, and the outcome SHALL be told on WhatsApp. Priority: Must
+- CLS-009 A live listing SHALL be changed, paused, renewed or marked sold or rented in plain words. Priority: Must
+- CLS-010 `my listings` SHALL show a person's listings and let them carry on with a draft. Priority: Must
+
+## Selling and buying by chat   (CHG-010, Proposed; not built)
+Full wording and acceptance scenarios are in the specs named here. All are Priority: Must unless the spec says otherwise.
+- SON-01 to SON-11 Sellers and brokers SHALL list, price, document and change a sale property in WhatsApp: docs/plan/whatsapp-sales/sales-listing-chat.md (also SLG-01, SLG-02, SLG-07, SRO-01, SRO-02).
+- SBL-01 to SBL-10 Builders SHALL load projects, units, prices and offers, and change unit status by message: docs/plan/whatsapp-sales/builder-inventory-chat.md (also SLG-03).
+- SBY-01 to SBY-10 Buyers SHALL search in their own words and get up to five live matches with full cost and legal status: docs/plan/whatsapp-sales/buyer-search-chat.md (SBY-06 is web only).
+- SAI-01 to SAI-16 An assistant SHALL answer buyers at any hour from stored facts only, clearly labelled as AI: docs/plan/whatsapp-sales/sales-assistant.md (also SPR-01, SPR-05, STR-04, STR-06, STR-07, SLG-05, SLN-02, SLN-03).
+- SLD-01 to SLD-10 Every enquiry SHALL have exactly one owner, and the buyer's number SHALL stay hidden until they share it: docs/plan/whatsapp-sales/leads.md (also SCB-05, SDB-03, SGR-01).
+- SVS-01 to SVS-07 Buyers SHALL book visits by chat, with reminders and feedback: docs/plan/whatsapp-sales/site-visits.md (also SGR-04).
+
 ## Business rules
 - BR-001 Listings go live without approval unless flagged (LST-020, LST-021, LST-022); flagged listings need admin approval (changed by CHG-005; was: no admin approval).
 - BR-002 Master data (categories, types, which fields each type uses, purposes, amenities, statuses, units, facings, ownership types, document types, countries, states, cities, localities) lives in database tables, seeded by migrations; the web app reads it through the API, never hard-codes it.
@@ -96,10 +159,12 @@ No buyer role in Phase 1.
 - BR-004 Phone numbers, addresses and exact map pins are never shown to anyone but their owner and the admin in Phase 1.
 - BR-006 Account statuses: Pending, Approved, Not approved. Only Approved accounts can change listings or upload (CHG-006).
 - BR-005 Listing statuses: Draft, In review, Changes needed, Active, Inactive, Sold, Rented. Deleted listings are removed.
+- BR-007 WhatsApp chat data and web accounts are separate until a person links them; a matching phone number alone never links them (CHG-009).
+- BR-008 WhatsApp costs are kept in rupees with four decimals (rates include fractions of a paisa); all property money stays in whole rupees (BR-003).
 - BR-006 Phase 1 language: English. Money format Indian (₹42 lakh, ₹1.2 Cr, ₹14,000).
 
 ## Not in scope (Phase 1)
-WhatsApp bot and integrations; buyers, buyer search, public listing pages and enquiries; payments and
+WhatsApp search and enquiry flows (CHG-010, not built); buyers, buyer search, public listing pages and enquiries; payments and
 subscriptions; admin editing or deleting listings and users, KYC; builder inventory; legal sync; loans; ads;
 AI writing aids; listing limits and freshness pings; Hindi UI.
 
@@ -114,6 +179,10 @@ AI writing aids; listing limits and freshness pings; Hindi UI.
 - D8 AI check = labels in the file + Gemini; one video per listing, up to 2 minutes and 100 MB.
 - D10 (CHG-007) Duplicates: own same-address listing is blocked until the user compares and confirms; same photos are only checked within one user's listings (refused at upload, CHG-008); both go to the admin as "Possibly duplicate"; only the admin can mark "Not a duplicate"; user and admin can compare. The admin console gets a left sidebar like the seller app, an overview, all listings and all users.
 - D9 (CHG-006) Every new seller and broker account needs admin approval; existing accounts too. Waiting accounts can log in but everything is disabled with a message; rejected accounts see "Your account is not approved".
+
+- D11 (CHG-011) People who join by chat need no email or password: they confirm a mobile number with an SMS code typed in the chat, and wait for admin approval.
+- D12 (CHG-012) Next to build: listing by chat for owners and brokers, sale and rent together; builders later.
+- D13 A search with few matches shows a "See nearby areas" button; other areas are shown only when it is tapped (ADR-0001, option 3).
 
 ## Assumptions / Open questions
 - A1 [ASSUMPTION] Locality lists for each seeded city are starter lists (about 15–25 well-known localities per city), to be checked and extended.
@@ -151,3 +220,12 @@ AI writing aids; listing limits and freshness pings; Hindi UI.
 - A33 [ASSUMPTION] (CHG-013) CCTV cameras and drinking water allow more than one answer; all other questions take one.
 - A34 [ASSUMPTION] (CHG-013) The answers are not part of the duplicate compare table (A14 unchanged).
 - A35 [ASSUMPTION] (CHG-013) Listing by chat (CLS-*) does not ask these questions; the owner can answer them later on the web.
+- B1 [ASSUMPTION] Raw WhatsApp events are kept 7 days for fault finding (CHG-009); the technical design gives no period.
+- B2 [ASSUMPTION] Flood limit: 30 messages or 60 photos a minute per person (CHG-009, CHG-012).
+- B3 [ASSUMPTION] Quiet hours are 9 pm to 8 am India time (CHG-009); the technical design says only "at night".
+- B6 [NEEDS CLARIFICATION] The chat privacy notice is a plain-language draft; it needs a legal check, and the web app has no privacy page to link to yet (CHG-009).
+- B4 [ASSUMPTION] The Hindi bot and template wording is a first draft and needs a native review before launch (CHG-009).
+- B5 [ASSUMPTION] The free 1,000 service messages are counted per calendar month in India time (CHG-009); Meta's bill is the final word.
+- B8 [ASSUMPTION] After a seller steps into a chat, the assistant stays silent until handed back or 12 hours without a seller reply (CHG-010).
+- B9 [ASSUMPTION] A builder's selling points need admin approval before the assistant uses them (CHG-010).
+- B10 [ASSUMPTION] No morning summary is sent when there is nothing new (CHG-010).

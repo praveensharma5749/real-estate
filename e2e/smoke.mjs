@@ -139,6 +139,22 @@ for (const [path, text, name] of [
   ["/account", "Account", "PRF-001 Account page opens"],
 ]) await check(name, async () => { await user.goto(B + path); await user.getByRole("heading", { name: new RegExp(text) }).first().waitFor(); });
 
+// CHG-011 pages opened from links the WhatsApp bot sends
+await check("CAC-005 chat login page: opening the link does nothing, an old link is refused on Continue", async () => {
+  const guest = await page();
+  await guest.goto(`${B}/chat-login?token=${"x".repeat(43)}`);
+  await guest.getByRole("heading", { name: "Welcome from WhatsApp" }).waitFor();
+  await guest.getByRole("button", { name: "Continue" }).click();
+  await guest.getByText("This link has expired").waitFor();
+  await shot(guest, "chat-login");
+});
+await check("CAC-004 link-chat page: an old link is refused", async () => {
+  await user.goto(`${B}/link-chat?token=${"x".repeat(43)}`);
+  await user.getByRole("heading", { name: "Link your WhatsApp chat" }).waitFor();
+  await user.getByText("This link has expired").waitFor();
+  await shot(user, "link-chat");
+});
+
 await check("no console errors on any page", async () => { if (errors.length) throw new Error(errors.join("\n      ")); });
 await browser.close();
 console.log(`\nSmoke test: ${passed} passed, ${failed.length} failed. Screenshots: e2e/shots/`);

@@ -249,3 +249,25 @@ Property questions (CHG-013, ADR-0012): `property_question_sections`, `property_
 `property_question_options` (`is_none` marks "None") and `property_question_categories` are master data;
 `listing_question_answers (listing_id, question_id, option_id)` holds one row per chosen option, with a foreign key
 to `property_question_options (question_id, id)` so an option always belongs to its question.
+
+## WhatsApp bot (CHG-009, ADR-0010)
+Separate from `users` until a person links them (BR-007); then `wa_contacts.user_id` is set (CHG-011). pg-boss keeps its own tables in the `pgboss` schema.
+
+```mermaid
+erDiagram
+  wa_contacts ||--o| wa_conversations : "current step"
+  wa_contacts ||--o{ wa_events : "raw events, 7 days"
+  wa_contacts ||--o{ wa_messages : "in and out, with cost"
+  wa_contacts ||--o{ wa_consents : "log, newest row wins"
+  wa_contacts ||--o{ wa_notifications : "planned by us"
+  wa_messages |o--o{ wa_notifications : "message_id"
+  wa_contacts {
+    bigint id PK
+    text wa_user_id UK "Meta's user ID, may be missing"
+    text phone UK "with country code, may be missing"
+    timestamptz last_inbound_at "24-hour window"
+  }
+```
+`wa_templates` (Meta's approval status) and `wa_rates` (price per category from a date) stand alone.
+`chat_codes` (SMS codes, hashed) and `chat_links` (one-time web links, hashed) belong to a contact (CHG-011). `chat_drafts` (questions skipped in chat) and
+`owner_confirmations` (the property owner's answer to a broker) belong to a listing (CHG-012). Chat accounts have no `email` or `password_hash`.

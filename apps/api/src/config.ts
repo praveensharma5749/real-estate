@@ -6,6 +6,23 @@ const env = process.env;
 /** A number setting; missing, empty or invalid values use the default (so a typo cannot switch a check off). */
 const setting = (v: string | undefined, def: number) => (v && Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : def);
 
+/** CHG-009. `local`: no Meta account; replies are recorded, not sent (WAC-010). */
+export interface WhatsAppConfig {
+  mode: "live" | "local"; verifyToken: string; appSecret: string; accessToken: string; phoneNumberId: string; graphVersion: string;
+  dailyPeople: number;           // NTF-005 Meta's limit of different people per 24 hours
+  teamEmail?: string;            // CNV-008 who hears about `agent`
+  ourNumber?: string;            // our WhatsApp number, for wa.me links
+}
+/** Live with all four settings, local with none (off in production); some but not all is a mistake worth stopping for. */
+export function whatsappConfig(e: NodeJS.ProcessEnv, production: boolean): WhatsAppConfig | null {
+  const need = { verifyToken: "WHATSAPP_VERIFY_TOKEN", appSecret: "WHATSAPP_APP_SECRET", accessToken: "WHATSAPP_ACCESS_TOKEN", phoneNumberId: "WHATSAPP_PHONE_NUMBER_ID" };
+  const missing = Object.values(need).filter((k) => !e[k]);
+  const rest = { graphVersion: e.WHATSAPP_GRAPH_VERSION || "v25.0", dailyPeople: setting(e.WHATSAPP_DAILY_PEOPLE, 250), teamEmail: e.BOT_TEAM_EMAIL || undefined, ourNumber: e.WHATSAPP_NUMBER?.replace(/\D/g, "") || undefined };
+  if (!missing.length) return { mode: "live", verifyToken: e[need.verifyToken]!, appSecret: e[need.appSecret]!, accessToken: e[need.accessToken]!, phoneNumberId: e[need.phoneNumberId]!, ...rest };
+  if (missing.length < 4) throw new Error(`WhatsApp is only partly set up. Missing: ${missing.join(", ")}`);
+  return production ? null : { mode: "local", verifyToken: "local", appSecret: "local", accessToken: "", phoneNumberId: "local", ...rest };
+}
+
 export interface Config {
   production: boolean;
   port: number;
@@ -19,6 +36,7 @@ export interface Config {
   photoBlurMin: number;          // LST-017 lowest sharpness accepted
   admin: { username: string; password: string };   // ADM-001 (ADR-0009)
   gemini: { apiKey?: string; model: string };       // LST-020 (ADR-0009)
+  whatsapp: WhatsAppConfig | null;                  // CHG-009 (ADR-0010)
 }
 export const DEFAULT_ADMIN_PASSWORD = "12345678";
 
@@ -52,5 +70,6 @@ export function loadConfig(): Config {
     admin: { username: env.ADMIN_USERNAME || "admin", password: adminPassword },
     // [A19] Gemini free tier for now; the model alias follows Google's current Flash model.
     gemini: { apiKey: env.GEMINI_API_KEY || undefined, model: env.GEMINI_MODEL || "gemini-3.5-flash-lite" },
+    whatsapp: whatsappConfig(env, production),
   };
 }

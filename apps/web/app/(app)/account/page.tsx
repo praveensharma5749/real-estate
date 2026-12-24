@@ -96,7 +96,7 @@ function Profile({ user, broker, onSaved }: { user: User; broker: Broker | null;
 
 function EmailCard({ user, onSaved }: { user: User; onSaved: (u: User) => void }) {
   const toast = useToast();
-  const [email, setEmail] = useState(user.email);
+  const [email, setEmail] = useState(user.email ?? "");
   const [currentPassword, setPw] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -111,7 +111,7 @@ function EmailCard({ user, onSaved }: { user: User; onSaved: (u: User) => void }
       <form onSubmit={save} className="space-y-5" noValidate>
         <Input label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} />
         <Input label="Current password" type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setPw(e.target.value)} error={errors.currentPassword} />
-        <div className="flex justify-end"><Button type="submit" variant="secondary" loading={busy} disabled={email === user.email}>Update email</Button></div>
+        <div className="flex justify-end"><Button type="submit" variant="secondary" loading={busy} disabled={email === (user.email ?? "")}>Update email</Button></div>
       </form>
     </Card>
   );

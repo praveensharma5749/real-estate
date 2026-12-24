@@ -91,7 +91,7 @@ export default function AdminAccountPage({ params }: { params: Promise<{ id: str
         <aside className="space-y-4">
           <div className="card space-y-1.5 p-5 text-sm">
             <p className="flex items-center gap-2 font-semibold"><UserRound className="size-4 text-brand-600" />Details</p>
-            <p className="flex items-center gap-1.5 pt-1 text-muted"><Mail className="size-3.5" />{a.email}</p>
+            <p className="flex items-center gap-1.5 pt-1 text-muted"><Mail className="size-3.5" />{a.email ?? "No email (joined on WhatsApp)"}</p>
             <p className="flex items-center gap-1.5 text-muted"><Phone className="size-3.5" />{a.mobile}</p>
             {a.role === "broker" && <p className="flex items-start gap-1.5 text-muted"><Building2 className="mt-0.5 size-3.5 shrink-0" />
               <span>{[a.agencyName, a.businessAddress, a.cityName].filter(Boolean).join(", ")} · {a.businessPhone}{a.businessEmail ? ` · ${a.businessEmail}` : ""}{a.reraAgentNumber ? ` · RERA ${a.reraAgentNumber}` : " · no RERA number"}</span></p>}
