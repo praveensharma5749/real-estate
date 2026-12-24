@@ -36,4 +36,5 @@ Recorded in ADR-0012 (ADR-0010 and ADR-0011 are taken by the open PR #2).
 - pnpm test: Test Files 7 passed, Tests 127 passed
 - pnpm test:coverage: 66 requirement IDs, 61 with a test, 5 UI-only (unchanged list)
 - pnpm test:smoke: 13 passed, 0 failed
-- Pull request: not opened yet
+- After merging main (CHG-009 to CHG-012): pnpm test 231 passed (10 files); coverage 109 IDs, 104 with a test; smoke 15 passed
+- Pull request: https://github.com/praveensharma5749/real-estate/pull/3
