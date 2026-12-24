@@ -16,7 +16,7 @@ Look only for real problems. Skip style and formatting (no linter is set up yet)
 
 **Security and privacy (most important)**
 - SQL only through postgres.js tagged templates (`sql\`...\``); no `sql.unsafe` with user input; LIKE patterns escaped as in routes/listings.ts.
-- Every new API route has the right guard: `requireUser` for seller/broker routes, the admin `auth` preHandler for `/admin/*`; changes by not-approved accounts are blocked by the AUTH-011 guard in app.ts (it matches `/api/v1/listings*`; check new change routes fall under it).
+- Every new API route has the right guard: `requireUser` for seller/broker routes, the admin `auth` preHandler for `/admin/*` (there is no account approval since CHG-014).
 - Input validated with Zod on the server (LST-015); no trust in the browser.
 - BR-004 / D7: nothing about another user's listing (owner, reference, values, photos, ids) reaches a seller or broker; phone numbers, addresses and exact pins only to the owner and the admin.
 - No secrets, keys or passwords in code, logs or error messages; Gemini key never printed.

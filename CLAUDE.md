@@ -1,5 +1,5 @@
 # Project
-Real Estate IQ — Phase 1 web platform where property owners (sellers) and brokers list and manage properties, with an admin console for reviews, duplicates and account approval.
+Real Estate IQ — Phase 1 web platform where property owners (sellers) and brokers list and manage properties, with an admin console for reviews, duplicates and accounts (no account approval since CHG-014).
 
 # Where the truth lives
 - Product requirements: docs/product/prd.md (IDs like EXP-007)

@@ -108,7 +108,7 @@ export const FLOWS: Flows = {
       const intent = c.answers.menu as Intent;                                       // CNV-006
       if (intent === "find_rent" || intent === "buy") return say(c.t.searchNotOpen);
       const a = await accountOf(c);
-      if (a) return { go: "listing", answers: { intent } };                                   // says so itself when the account is not approved
+      if (a) return { go: "listing", answers: { intent } };
       if (c.svc.sms) return { go: "signup", answers: { intent } };
       return say(intent === "lister" ? c.t.listerOnWeb(c.webBaseUrl) : c.t.listOnWeb(c.webBaseUrl));       // CAC-003
     },

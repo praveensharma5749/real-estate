@@ -26,7 +26,7 @@ export const NO_CITY = { field: "broker.cityId", message: "Choose the city" };
 export const cityExists = async (sql: Sql, id: number) => (await sql`select 1 from cities where id = ${id} and is_active`).length > 0;
 
 export async function publicUser(sql: Sql, id: number) {
-  const [u] = await sql`select u.id, r.code as role, u.full_name, u.email, u.mobile, u.created_at, u.approval_status, u.approval_reason
+  const [u] = await sql`select u.id, r.code as role, u.full_name, u.email, u.mobile, u.created_at
     from users u join roles r on r.id = u.role_id where u.id = ${id}`;
   return u;
 }

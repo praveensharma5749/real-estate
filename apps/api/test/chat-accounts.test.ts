@@ -20,14 +20,17 @@ const linkIn = (text: string) => /token=([\w-]+)/.exec(text)![1];
 async function admin() { return cookieOf(await post("/admin/auth/login", { username: "admin", password: "12345678" })); }
 
 describe("CAC-001 sign up in chat", () => {
-  it("CAC-001 an owner confirms the number, gives a name, and has a waiting Seller account linked to the chat", async () => {
+  it("CAC-001 AUTH-004 an owner confirms the number, gives a name, and the listing questions begin at once", async () => {
     expect(await toNumber()).toBe(T.en.askNumber("5678"));
     expect(await last(tap("yes"))).toBe(`${T.en.codeSent("5678")}\n\n${T.en.askCode}`);
     expect(b.texts).toHaveLength(1); expect(b.texts[0].mobile).toBe("9812345678");
     expect(await last(codeFrom())).toBe(`${T.en.numberOk}\n\n${T.en.askName}`);
-    expect(await last(" Priya   Sharma ")).toBe(T.en.accountWaiting);
+    const reply = (await b.say(" Priya   Sharma ")).map(textOf).join("\n\n");
+    expect(reply).toContain(T.en.accountMade);
+    expect(reply).toContain(T.en.tip);
     const [u] = await users();
-    expect(u).toMatchObject({ role: "seller", fullName: "Priya Sharma", mobile: "9812345678", email: null, passwordHash: null, approvalStatus: "pending" });
+    expect(u).toMatchObject({ role: "seller", fullName: "Priya Sharma", mobile: "9812345678", email: null, passwordHash: null });
+    expect(await b.sql`select 1 from listings where user_id = ${u.id}`).toHaveLength(1);   // the draft for the listing questions
     expect(u.mobileVerifiedAt).not.toBeNull();
     expect((await b.sql`select user_id from wa_contacts`)[0].userId).toBe(u.id);
     expect((await b.sql`select purpose from user_consents order by id`).map((r) => r.purpose)).toEqual(["chat_privacy", "age_18_plus"]);
@@ -41,7 +44,7 @@ describe("CAC-001 sign up in chat", () => {
     await b.say("Mehta Homes"); await b.say("12 MI Road");
     expect(await last("Atlantis")).toContain("Jaipur");
     expect(await last("jaipur")).toBe(T.en.askBusinessPhone);
-    expect(await last(tap("same"))).toBe(T.en.accountWaiting);
+    expect((await b.say(tap("same"))).map(textOf).join("\n\n")).toContain(T.en.accountMade);   // AUTH-004: listing begins at once
     expect((await users())[0].role).toBe("broker");
     expect((await b.sql`select p.agency_name, p.business_address, c.name as city, p.business_phone from broker_profiles p join cities c on c.id = p.city_id`)[0])
       .toEqual({ agencyName: "Mehta Homes", businessAddress: "12 MI Road", city: "Jaipur", businessPhone: "9812345678" });
@@ -113,7 +116,7 @@ describe("CAC-002 code by SMS", () => {
 
 describe("CAC-004 the number already has an account", () => {
   it("CAC-004 a web account is linked only after its owner signs in and confirms", async () => {
-    const mine = await register(b.app, { mobile: "9812345678" }, { pending: true }), other = await register(b.app, {}, { pending: true });
+    const mine = await register(b.app, { mobile: "9812345678" }), other = await register(b.app);
     await toCode();
     const text = await last(codeFrom());
     expect(text).toContain("https://re.test/link-chat?token=");
@@ -163,30 +166,10 @@ describe("CAC-005 login from chat", () => {
   });
 });
 
-describe("CAC-006 approval and leaving", () => {
-  const decide = async (what: "approve" | "reject", body = {}) => post(`/admin/accounts/${(await users())[0].id}/${what}`, body, await admin());
-  it("CAC-006 nothing can be listed while waiting; the decision arrives on WhatsApp", async () => {
-    await owner(); await b.say("menu");
-    expect(await last(tap("sell"))).toBe(T.en.stillWaiting);
-    expect((await decide("approve")).statusCode).toBe(200);
-    await b.bot.minute(); await b.run();
-    expect(textOf(b.sent.at(-1)!.message)).toBe("Good news, Priya Sharma: your account is approved. Reply here to list your property.");
-  });
-  it("CAC-006 a rejection arrives with its reason, and the menu repeats it", async () => {
-    await owner();
-    expect((await decide("reject", { reason: "Name does not match" })).statusCode).toBe(200);
-    await b.bot.minute(); await b.run();
-    expect(textOf(b.sent.at(-1)!.message)).toContain("Reason: Name does not match.");
-    await b.say("menu");
-    expect(await last(tap("rent_out"))).toBe(T.en.notApproved("Name does not match"));
-  });
-  it("CAC-006 a web account with no chat is approved as before", async () => {
-    await register(b.app, {}, { pending: true });
-    expect((await decide("approve")).statusCode).toBe(200);
-    expect(await b.sql`select 1 from wa_notifications`).toHaveLength(0);
-  });
+describe("CAC-006 leaving", () => {
   it("CAC-006 delete me removes a chat account with its listings and files; a web account stays", async () => {
-    await owner(); await b.sql`update users set approval_status = 'approved'`;
+    await owner(); await b.say("menu");
+    await b.sql`delete from listings`;   // the draft the listing questions began with (CAC-001)
     const cookie = cookieOf(await post("/auth/link/redeem", { token: linkIn(await last("login")) }));
     const l = (await post("/listings", {}, cookie)).json();
     await upload(b.app, cookie, l.id, await jpeg());
@@ -197,7 +180,7 @@ describe("CAC-006 approval and leaving", () => {
     expect(await users()).toHaveLength(0); expect((await files())[0].n).toBe(0);
     expect(await b.sql`select 1 from wa_contacts`).toHaveLength(0);
 
-    const web = await register(b.app, { mobile: "9812345678" }, { pending: true });
+    const web = await register(b.app, { mobile: "9812345678" });
     await toCode(); await post("/me/link-chat", { token: linkIn(await last(codeFrom())) }, web.cookie);
     expect(await last("delete me")).toBe(T.en.deleteAsk);
     await b.say(tap("yes"));

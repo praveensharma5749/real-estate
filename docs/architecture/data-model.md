@@ -30,7 +30,7 @@ erDiagram
   listings ||--o| listing_videos : "0..1 (LST-019)"
   listings ||--o{ listing_reviews : "review history (ADM-004)"
   admins ||--o{ admin_sessions : ""
-  users ||--o{ account_reviews : "approval history (ADM-006)"
+  users ||--o{ account_reviews : "old approval history (unused since CHG-014)"
   admins ||--o{ account_reviews : "admin_id"
   admins |o--o{ listing_reviews : "admin_id"
   listings ||--o{ duplicate_clears : "pairs marked Not a duplicate (ADM-007)"
@@ -42,8 +42,8 @@ erDiagram
     citext email UK
     text mobile UK "10 digits, 6-9 start"
     text password_hash "scrypt"
-    text approval_status "pending, approved, rejected (AUTH-004)"
-    text approval_reason "shown while rejected"
+    text approval_status "unused since CHG-014: always approved"
+    text approval_reason "unused since CHG-014"
   }
   account_reviews {
     bigint id PK

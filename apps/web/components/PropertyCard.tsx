@@ -8,7 +8,6 @@ import { api, ApiError, imageUrl } from "@/lib/api";
 import type { Card, NeedsReview, Status } from "@/lib/types";
 import { ReasonsLine, submitWithReview } from "./ReviewDialog";
 import { DuplicateTag } from "./Compare";
-import { useCanEdit } from "@/lib/session";
 
 export const PURPOSE_LABEL: Record<string, string> = { sale: "For sale", rent: "For rent", lease: "For lease" };
 export const priceText = (c: Pick<Card, "price" | "purpose">) =>
@@ -18,7 +17,6 @@ export const priceText = (c: Pick<Card, "price" | "purpose">) =>
 export function useListingActions(onChanged: () => void, confirm: (o: { title: string; body?: React.ReactNode; confirmLabel?: string; danger?: boolean }) => Promise<boolean>,
   ask: (nr: NeedsReview) => Promise<boolean>) {
   const toast = useToast();
-  const canEdit = useCanEdit();   // AUTH-011: a not-approved account can only view
   async function setStatus(c: Pick<Card, "id">, status: string, okText: string) {
     try {
       // Activating runs the publish checks again; flagged → the user confirms and it goes to In review (MNG-003)
@@ -42,7 +40,6 @@ export function useListingActions(onChanged: () => void, confirm: (o: { title: s
     const a: { label: string; icon: any; run: () => void; danger?: boolean; href?: string }[] = [
       { label: "View", icon: Eye, href: `/properties/${c.id}`, run: () => {} },
     ];
-    if (!canEdit) return a;
     a.push(
       { label: "Edit", icon: Pencil, href: `/properties/${c.id}/edit`, run: () => {} },
     );

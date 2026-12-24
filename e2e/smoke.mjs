@@ -44,9 +44,9 @@ await check("LND-002 landing page fits a 390 px phone without sideways scrolling
   if (extra > 1) throw new Error(`page is ${extra}px wider than the screen`);
 });
 
-// AUTH-001 register → AUTH-004 pending → DSH-004 message
+// AUTH-001 register → AUTH-004 no approval: can add at once
 const user = await page();
-await check("AUTH-001 register a seller; DSH-004 a Pending account sees the not-approved message and cannot add", async () => {
+await check("AUTH-001 register a seller; AUTH-004 the new account can add a property at once (no approval)", async () => {
   await user.goto(B + "/register");
   await user.getByLabel("Full name").fill(seller.name);
   await user.getByLabel("Email").fill(seller.email);
@@ -57,9 +57,10 @@ await check("AUTH-001 register a seller; DSH-004 a Pending account sees the not-
   await user.getByText("I confirm I am 18").click();
   await user.getByRole("button", { name: "Create account" }).click();
   await user.waitForURL("**/dashboard**");
-  await user.getByText("Your account is not approved yet").first().waitFor();
-  if (!(await user.locator("main [aria-disabled=true]").count())) throw new Error("Add property is not disabled");
-  await shot(user, "dashboard-pending");
+  await user.getByRole("heading", { name: /Welcome/ }).waitFor();
+  if (await user.getByText(/not approved/i).count()) throw new Error("shows a not-approved message");
+  if (await user.locator("[aria-disabled=true]").count()) throw new Error("Add property is disabled");
+  await shot(user, "dashboard-new");
 });
 
 // ADM-001 admin login, ADM-008 layout, ADM-009 overview
@@ -79,12 +80,11 @@ for (const [path, text, name] of [
   ["/admin/reviews", "Review queue", "ADM-002 review queue opens"],
   ["/admin/listings", "from all users", "ADM-010 all listings open"],
 ]) await check(name, async () => { await admin.goto(B + path); await admin.getByText(text).first().waitFor(); await shot(admin, path.slice(1).replace(/\//g, "-")); });
-await check("ADM-005 ADM-011 the new account is found under Accounts → All; ADM-006 approve it", async () => {
-  await admin.goto(`${B}/admin/accounts?status=all&q=${encodeURIComponent(seller.email)}`);
+await check("ADM-011 the new account is found by search under Accounts and opens with no approve or reject", async () => {
+  await admin.goto(`${B}/admin/accounts?q=${encodeURIComponent(seller.email)}`);
   await admin.getByRole("link", { name: seller.name }).click();
-  await admin.getByText("Approval history").waitFor();
-  await admin.getByRole("button", { name: "Approve" }).click();
-  await admin.getByText(`${seller.name} approved`).waitFor();
+  await admin.getByRole("heading", { name: /^Listings/ }).waitFor();
+  if (await admin.getByRole("button", { name: /Approve|Reject/ }).count()) throw new Error("approve or reject is still shown");
   await shot(admin, "admin-account");
 });
 await check("ADM-008 admin bottom bar on a phone", async () => {
@@ -94,11 +94,8 @@ await check("ADM-008 admin bottom bar on a phone", async () => {
   if (await phone.locator("nav[aria-label=Admin]").last().locator("a").count() !== 4 || !(await phone.locator("nav[aria-label=Admin]").last().isVisible())) throw new Error("bottom bar does not have 4 links");
 });
 
-// AUTH-011 approved → LST-001 wizard, MNG-001 properties, PRF account
-await check("AUTH-011 after approval the message is gone; LST-001 the wizard opens with its steps", async () => {
-  await user.goto(B + "/dashboard");
-  await user.getByRole("heading", { name: /Welcome/ }).waitFor();
-  if (await user.getByText("Your account is not approved yet").count()) throw new Error("still shows the not-approved message");
+// LST-001 wizard, MNG-001 properties, PRF account
+await check("LST-001 the wizard opens with its steps", async () => {
   await user.goto(B + "/properties/new");
   await user.getByRole("navigation", { name: "Steps" }).waitFor();
   await user.getByLabel("Title").fill("Smoke test flat");

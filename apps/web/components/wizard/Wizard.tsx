@@ -7,7 +7,7 @@ import { Alert, Button, Spinner, StatusBadge, cn, useToast } from "../ui";
 import { Thumb } from "../PropertyCard";
 import { api, ApiError, type FieldError } from "@/lib/api";
 import { useMeta } from "@/lib/hooks";
-import { useCanEdit, useSession } from "@/lib/session";
+import { useSession } from "@/lib/session";
 import type { ListingDetail, ListingDocument, ListingImage, ListingVideo, NeedsReview, Review, Status } from "@/lib/types";
 import { ReviewNotice, submitWithReview, useReviewConfirm } from "../ReviewDialog";
 import { allErrors, applicable, byField, emptyDraft, errorsFor, purposeCode, type Draft } from "./model";
@@ -20,7 +20,6 @@ export interface Place { stateId?: number; cityId?: number }
 export function Wizard({ listingId }: { listingId?: number }) {
   const meta = useMeta();
   const { user } = useSession();
-  const canEdit = useCanEdit();   // AUTH-011
   const router = useRouter();
   const toast = useToast();
   const [id, setId] = useState<number | undefined>(listingId);
@@ -75,7 +74,6 @@ export function Wizard({ listingId }: { listingId?: number }) {
   const errs = useMemo(() => (meta && d ? allErrors(meta, d, user.role, images) : []), [meta, d, user.role, images]);
   const stepKey = WIZARD_STEPS[step].key as StepKey;
 
-  if (!canEdit) return <Alert tone="warn" title="Adding and editing properties is turned off">Your account needs to be approved first.</Alert>;
   if (notFound) return <Alert tone="error" title="Listing not found">It may have been deleted, or it belongs to another account.</Alert>;
   if (!meta || !d) return <div className="grid h-96 place-items-center"><Spinner className="size-7" /></div>;
 
