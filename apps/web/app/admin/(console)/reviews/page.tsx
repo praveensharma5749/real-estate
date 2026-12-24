@@ -15,7 +15,7 @@ const TABS = [{ value: "in_review", label: "In review" }, { value: "changes_need
 
 export default function QueuePage() { return <Suspense><Queue /></Suspense>; }
 
-// ADM-002: listings waiting for the admin, oldest first; other statuses read only. Moved to /admin/reviews by CHG-007 (ADM-008).
+// ADM-002: listings waiting for the admin, newest first (CHG-015); other statuses read only. Moved to /admin/reviews by CHG-007 (ADM-008).
 function Queue() {
   const router = useRouter();
   const path = usePathname();

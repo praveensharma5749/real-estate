@@ -365,14 +365,14 @@ describe("ADM-002 ADM-003 ADM-004 review", () => {
     return { ...l, owner: broker };
   }
 
-  it("ADM-002 the queue lists In review listings oldest first with reasons; the review page shows everything", async () => {
+  it("ADM-002 the queue lists In review listings newest first (CHG-015) with reasons; the review page shows everything", async () => {
     const first = await flaggedListing();
     const second = await flaggedListing({ locality: "Raja Park" });
     const { cookie } = await adminLogin();
     const q = (await req("GET", "/admin/reviews", cookie)).json();
     expect(q.total).toBe(2);
-    expect(q.items.map((x: any) => x.id)).toEqual([first.id, second.id]);
-    expect(q.items[0]).toMatchObject({ ref: first.ref, ownerRole: "broker", cityName: "Jaipur", kinds: ["ai"] });
+    expect(q.items.map((x: any) => x.id)).toEqual([second.id, first.id]);   // latest submitted at the top
+    expect(q.items[1]).toMatchObject({ ref: first.ref, ownerRole: "broker", cityName: "Jaipur", kinds: ["ai"] });
     const page = (await req("GET", `/admin/listings/${first.id}`, cookie)).json();
     expect(page.owner).toMatchObject({ role: "broker", agencyName: "Pink City Realty" });
     expect(page.images).toHaveLength(3);

@@ -97,7 +97,7 @@ export async function adminRoutes(app: FastifyInstance, d: AppDeps) {
         left join listing_locations lo on lo.listing_id = l.id left join localities loc on loc.id = lo.locality_id left join cities ci on ci.id = loc.city_id
         join lateral (select reasons, note, action, created_at from listing_reviews where listing_id = l.id order by id desc limit 1) r on r.action = ${action}
       where ${q.status === "approved" ? sql`l.status_id = ${idOf(meta.statuses, "active")}` : sql`s.code = ${q.status}`}
-      order by r.created_at ${q.status === "in_review" ? sql`asc` : sql`desc`}, l.id
+      order by r.created_at desc, l.id desc   -- every list newest first (ADM-002, CHG-015)
       limit 1000`;
     const items = rows.map((r) => ({ ...r, kinds: q.status === "in_review" ? kindsOf(r.reasons, r.possibleDuplicate) : [] }))
       .filter((r) => !q.reason || r.kinds.includes(q.reason));
