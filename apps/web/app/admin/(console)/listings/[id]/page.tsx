@@ -7,6 +7,7 @@ import { formatINR } from "@re/shared";
 import { AiFlag } from "@/components/ReviewDialog";
 import { CompareTable, DuplicateTag } from "@/components/Compare";
 import { MapPin as MapView } from "@/components/MapPin";
+import { QuestionAnswers, hasAnswers } from "@/components/PropertyQuestions";
 import { Alert, Badge, Button, Checkbox, Dialog, Spinner, StatusBadge, Textarea, cn, useToast } from "@/components/ui";
 import { adminUrl, api, ApiError } from "@/lib/api";
 import { useMeta } from "@/lib/hooks";
@@ -182,6 +183,12 @@ export default function AdminListingPage({ params }: { params: Promise<{ id: str
             {d.basic.description && <p className="mt-4 whitespace-pre-line text-sm text-ink-soft">{d.basic.description}</p>}
             {amen.length > 0 && <p className="mt-4 text-sm"><span className="text-muted">Amenities:</span> {amen.join(", ")}</p>}
           </section>
+          {hasAnswers(meta, d.basic.categoryId, d.answers) && (
+            <section className="card p-5">
+              <h2 className="font-semibold">Property questions</h2>
+              <QuestionAnswers meta={meta} categoryId={d.basic.categoryId} answers={d.answers} className="mt-4" />
+            </section>
+          )}
           {d.location.lat !== undefined && d.location.lng !== undefined && (
             <section className="card p-5">
               <h2 className="font-semibold">Map pin</h2>

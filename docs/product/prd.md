@@ -63,6 +63,10 @@ No buyer role in Phase 1.
 - LST-022 A user SHALL NOT publish a listing at the same address as one of their own live listings unless they compare the two and confirm; it then goes to admin review tagged "Possibly duplicate". Priority: Must (CHG-007)
 - LST-023 Photos SHALL be compared only within the same user's listings: a repeat is refused at upload (LST-016); photos on other users' listings are never flagged. Priority: Must (CHG-007, changed by CHG-008)
 - LST-024 The user and the admin SHALL be able to compare a possible duplicate with the matching listing in a side-by-side table (users see only Same / Different for other users' listings). Priority: Must (CHG-007)
+- LST-025 The Property details step SHALL ask optional property questions in six groups (colony and building, security, distance to nearby places, surroundings, inside the home, parking and access); answers never block saving or publishing. Priority: Must (CHG-013)
+- LST-026 The questions, groups, answer options, single or multiple choice and the categories that see each question SHALL come from master data. Priority: Must (CHG-013)
+- LST-027 The server SHALL refuse answers that do not fit the question and drop answers for questions that do not apply to the property type. Priority: Must (CHG-013)
+- LST-028 Answered questions SHALL be shown, by group, on the owner's property page, the review step and the admin listing page. Priority: Must (CHG-013)
 
 ## Listing management   (prefix MNG)
 - MNG-001 A user SHALL see all their listings as cards or rows with cover image, title, reference, locality, price, purpose, type and status. Priority: Must
@@ -142,3 +146,8 @@ AI writing aids; listing limits and freshness pings; Hindi UI.
 - A28 [ASSUMPTION] (CHG-007) "Not a duplicate" only removes the tag; the admin still approves or rejects the listing.
 - A29 [ASSUMPTION] (CHG-007) Up to 5 matching listings are compared, newest first.
 - A30 [ASSUMPTION] (CHG-007) The admin's All listings includes drafts; everything there is read only.
+- A31 [ASSUMPTION] (CHG-013) The property questions are asked for residential types only; they are written for homes. Commercial and land can be added later as data.
+- A32 [ASSUMPTION] (CHG-013) Answer options for questions where the request gave none (road type, lift, the yes/no surroundings questions, balcony facing incl. "No balcony", leakage, utility area, ambulance and wheelchair access) are as listed in specs/listings/spec.md.
+- A33 [ASSUMPTION] (CHG-013) CCTV cameras and drinking water allow more than one answer; all other questions take one.
+- A34 [ASSUMPTION] (CHG-013) The answers are not part of the duplicate compare table (A14 unchanged).
+- A35 [ASSUMPTION] (CHG-013) Listing by chat (CLS-*) does not ask these questions; the owner can answer them later on the web.

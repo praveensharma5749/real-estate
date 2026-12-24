@@ -10,7 +10,12 @@ export interface Meta {
   areaUnits: (Option & { shortName: string; sqFtFactor: number })[];
   amenityGroups: (Option & { amenities: (Option & { icon: string | null; categoryIds: number[] })[] })[];
   countries: Option[];
+  questionSections: (Option & { questions: Question[] })[];   // LST-026
   stats: { cities: number; localities: number; propertyTypes: number };
+}
+export interface Question {
+  id: number; code: string; text: string; multiple: boolean; categoryIds: number[];
+  options: { id: number; code: string; label: string; isNone: boolean }[];
 }
 export type Status = "draft" | "active" | "inactive" | "sold" | "rented" | "in_review" | "changes_needed";
 export interface Card {

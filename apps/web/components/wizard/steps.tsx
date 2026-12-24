@@ -3,8 +3,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Building2, Check, LandPlot, Home, LocateFixed, MapPinned, Plus, Trash2 } from "lucide-react";
 import { DynamicIcon, type IconName } from "lucide-react/dynamic";
 import { AREA_KEYS, formatINR, pricePerUnit } from "@re/shared";
-import { Button, Checkbox, Field, Input, Segmented, Select, Textarea, cn } from "../ui";
+import { Button, Checkbox, Field, Input, SectionHeading, Segmented, Select, Textarea, cn } from "../ui";
 import { MapPin } from "../MapPin";
+import { QuestionsForm } from "../PropertyQuestions";
 import { useLookup, type CityRow, type LocalityRow, type StateRow } from "@/lib/hooks";
 import type { Meta } from "@/lib/types";
 import { api } from "@/lib/api";
@@ -171,7 +172,7 @@ export function LocationStep({ meta, d, update, errors, place, setPlace }: StepP
   );
 }
 
-// ---------------------------------------------------------------- 3. Details (LST-005, LST-006)
+// ---------------------------------------------------------------- 3. Details (LST-005, LST-006, LST-025)
 export function DetailsStep({ meta, d, update, errors }: StepProps) {
   const type = meta.types.find((t) => t.id === d.basic.typeId);
   const dt = d.details;
@@ -198,9 +199,9 @@ export function DetailsStep({ meta, d, update, errors }: StepProps) {
         const fs = visible.filter((f) => g.keys.includes(f.key));
         if (!fs.length) return null;
         return (
-          <section key={g.title} className="space-y-4">
+          <section key={g.title} className="space-y-4 border-t border-line pt-7 first:border-0 first:pt-0">
             <div className="flex items-center justify-between gap-3">
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted">{g.title}</h3>
+              <SectionHeading>{g.title}</SectionHeading>
               {g.title === "Area" && hasArea && (
                 <Segmented size="sm" value={dt.areaUnitId} onChange={(v) => set({ areaUnitId: v })} options={meta.areaUnits.map((u) => ({ value: u.id, label: u.shortName }))} />
               )}
@@ -229,6 +230,8 @@ export function DetailsStep({ meta, d, update, errors }: StepProps) {
         );
       })}
       {errors["details.areaUnitId"] && <p className="text-[13px] text-red-600" role="alert">{errors["details.areaUnitId"]}</p>}
+      <QuestionsForm meta={meta} categoryId={d.basic.categoryId} answers={d.answers} errors={errors}
+        onChange={(answers) => update((x) => ({ ...x, answers }))} />
     </div>
   );
 }

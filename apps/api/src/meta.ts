@@ -18,7 +18,14 @@ export interface Meta {
   areaUnits: { id: number; code: string; name: string; shortName: string; sqFtFactor: number }[];
   amenityGroups: { id: number; code: string; name: string; amenities: { id: number; code: string; name: string; icon: string | null; categoryIds: number[] }[] }[];
   countries: { id: number; code: string; name: string }[];
+  /** LST-026 (CHG-013): optional property questions by group, in order. */
+  questionSections: { id: number; code: string; name: string; questions: Question[] }[];
   stats: { cities: number; localities: number; propertyTypes: number };
+}
+
+export interface Question {
+  id: number; code: string; text: string; multiple: boolean; categoryIds: number[];
+  options: { id: number; code: string; label: string; isNone: boolean }[];
 }
 
 let cache: { at: number; meta: Meta } | null = null;
@@ -40,6 +47,12 @@ export async function loadMeta(sql: Sql): Promise<Meta> {
       coalesce(array_agg(ac.category_id) filter (where ac.category_id is not null), '{}') as category_ids
     from amenities a left join amenity_categories ac on ac.amenity_id = a.id where a.is_active group by a.id order by a.sort_order`;
   const countries = await sql`select id, code, name from countries where is_active order by name`;
+  const qSections = await sql`select id, code, name from property_question_sections where is_active order by sort_order, id`;
+  const qs = await sql`select q.id, q.section_id, q.code, q.text, q.is_multiple,
+      coalesce(array_agg(qc.category_id) filter (where qc.category_id is not null), '{}') as category_ids
+    from property_questions q left join property_question_categories qc on qc.question_id = q.id
+    where q.is_active group by q.id order by q.sort_order, q.id`;
+  const qOptions = await sql`select id, question_id, code, label, is_none from property_question_options order by sort_order, id`;
   const [stats] = await sql`select (select count(*)::int from cities where is_active) as cities,
     (select count(*)::int from localities where is_active) as localities,
     (select count(*)::int from property_types where is_active) as property_types`;
@@ -56,6 +69,13 @@ export async function loadMeta(sql: Sql): Promise<Meta> {
       amenities: amen.filter((a) => a.groupId === g.id).map((a) => ({ id: a.id, code: a.code, name: a.name, icon: a.icon, categoryIds: (a.categoryIds as number[]).map(Number) })),
     })),
     countries: countries as unknown as Meta["countries"],
+    questionSections: qSections.map((g) => ({
+      id: g.id, code: g.code, name: g.name,
+      questions: qs.filter((q) => q.sectionId === g.id).map((q) => ({
+        id: q.id, code: q.code, text: q.text, multiple: q.isMultiple, categoryIds: (q.categoryIds as number[]).map(Number),
+        options: qOptions.filter((o) => o.questionId === q.id).map((o) => ({ id: o.id, code: o.code, label: o.label, isNone: o.isNone })),
+      })),
+    })),
     stats: stats as unknown as Meta["stats"],
   };
   cache = { at: Date.now(), meta };

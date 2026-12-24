@@ -106,14 +106,22 @@ export function Checkbox({ label, checked, onChange, error, description }: { lab
 }
 
 /** Pill-style single choice (e.g. Sale / Rent / Lease). */
-export function Segmented<T extends string | number>({ value, onChange, options, size = "md", className }: { value: T | undefined; onChange: (v: T) => void; options: { value: T; label: ReactNode; disabled?: boolean }[]; size?: "sm" | "md"; className?: string }) {
+/** A section title inside a form step: brand bar + dark text, so groups stand apart on long steps (CHG-013 feedback). */
+export function SectionHeading({ children }: { children: ReactNode }) {
+  return <h3 className="flex items-center gap-2.5 text-base font-semibold text-ink"><span aria-hidden className="h-5 w-1 rounded-full bg-brand-600" />{children}</h3>;
+}
+
+/** One choice, or several when `value` is an array (then each option is a checkbox). */
+export function Segmented<T extends string | number>({ value, onChange, options, size = "md", className, label }: { value: T | T[] | undefined; onChange: (v: T) => void; options: { value: T; label: ReactNode; disabled?: boolean }[]; size?: "sm" | "md"; className?: string; label?: string }) {
+  const multi = Array.isArray(value);
+  const on = (v: T) => (multi ? value.includes(v) : value === v);
   return (
-    <div role="radiogroup" className={cn("inline-flex rounded-xl border border-line bg-white p-1", className)}>
+    <div role={multi ? "group" : "radiogroup"} aria-label={label} className={cn("inline-flex rounded-xl border border-line bg-white p-1", className)}>
       {options.map((o) => (
-        <button key={String(o.value)} type="button" role="radio" aria-checked={value === o.value} disabled={o.disabled}
+        <button key={String(o.value)} type="button" role={multi ? "checkbox" : "radio"} aria-checked={on(o.value)} disabled={o.disabled}
           onClick={() => onChange(o.value)}
           className={cn("rounded-lg font-medium transition-all disabled:opacity-40", size === "sm" ? "px-3 py-1.5 text-[13px]" : "px-4 py-2 text-sm",
-            value === o.value ? "bg-brand-700 text-white shadow-sm" : "text-ink-soft hover:bg-brand-50")}>
+            on(o.value) ? "bg-brand-700 text-white shadow-sm" : "text-ink-soft hover:bg-brand-50")}>
           {o.label}
         </button>
       ))}

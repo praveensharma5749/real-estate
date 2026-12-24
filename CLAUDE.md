@@ -12,6 +12,7 @@ Real Estate IQ — Phase 1 web platform where property owners (sellers) and brok
 - Never build what is not in an approved spec. If unclear, ask.
 - Write the failing test first. Test names include the requirement ID.
 - Mark guesses [ASSUMPTION] and unknowns [NEEDS CLARIFICATION].
+- Follow the IT coding rules in docs/Standard IT Rules_ Generic Code Practices.md. Where they conflict with this file, the project's conventions win (as that file says); point out the conflict.
 - Before saying "done", show the test command and its output.
 - After every development (any code change), run the code-quality skill, then the test-all skill, before saying "done". A Stop hook enforces this.
 - Use only this repo's SDD setup (/change, /adr, specs/, docs/). Do not install or use OpenSpec, Spec Kit or other SDD frameworks.

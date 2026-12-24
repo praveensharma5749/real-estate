@@ -244,3 +244,8 @@ Photos and documents are not in the database. They are in private storage bucket
 frames are in `listing-images` too (`listing_videos.path`, `poster_path`).
 
 Listing statuses now include `in_review` and `changes_needed` (CHG-005); `admin_sessions` works like `sessions`.
+
+Property questions (CHG-013, ADR-0012): `property_question_sections`, `property_questions` (text, `is_multiple`),
+`property_question_options` (`is_none` marks "None") and `property_question_categories` are master data;
+`listing_question_answers (listing_id, question_id, option_id)` holds one row per chosen option, with a foreign key
+to `property_question_options (question_id, id)` so an option always belongs to its question.
