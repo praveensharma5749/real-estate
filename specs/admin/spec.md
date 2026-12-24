@@ -16,7 +16,7 @@ Related ADRs: ADR-0009 (admin accounts, review)
 ## ADM-002 Review queue
 ### Scenario: list
 - WHEN there are listings In review
-- THEN the admin sees them oldest first with reference, title, owner role (Seller / Broker), city, submitted time and reason chips (AI flag, Possibly duplicate, Check could not run); filter by reason; count shown
+- THEN the admin sees them newest first (latest submitted at the top; changed by CHG-015) with reference, title, owner role (Seller / Broker), city, submitted time and reason chips (AI flag, Possibly duplicate, Check could not run); filter by reason; count shown
 ### Scenario: review page
 - WHEN the admin opens one
 - THEN they see the full listing (all photos, the video, documents, location and map pin), each flagged item marked with its reason, and for "Possibly duplicate" the comparison table (ADM-007)
@@ -73,3 +73,4 @@ Related ADRs: ADR-0009 (admin accounts, review)
 - CHG-008 2026-12-23: ADM-007 no photo-match reason (photos are not compared across users)
 - CHG-007 2026-12-23: ADM-007 possibly duplicate, ADM-008 sidebar layout, ADM-009 overview, ADM-010 all listings, ADM-011 all users
 - CHG-014 2026-12-24: ADM-005 and ADM-006 removed (no account approval); ADM-008, ADM-009 and ADM-011 without pending counts, approval history or approve / reject
+- CHG-015 2026-12-24: ADM-002 review queue newest first (latest submitted at the top)
