@@ -10,9 +10,12 @@
     "dev:api": "pnpm --filter @re/api dev",
     "dev:web": "pnpm --filter @re/web dev",
     "test": "pnpm -r test",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "test:coverage": "node scripts/req-coverage.mjs",
+    "test:smoke": "node e2e/smoke.mjs"
   },
   "devDependencies": {
+    "playwright": "1.66.1",
     "supabase": "^3.7.0",
     "typescript": "^5.7.0"
   }

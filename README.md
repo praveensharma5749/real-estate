@@ -2,7 +2,8 @@
 
 **Real Estate IQ** — Phase 1: a web platform where **property owners (sellers) and brokers** register, list residential,
 commercial and land properties for **sale, rent or lease** through a 7-step wizard, and manage them
-from a dashboard. No buyer side, WhatsApp, enquiries, payments or admin approval in this phase.
+from a dashboard. An admin console reviews flagged listings, possible duplicates and new accounts.
+No buyer side, WhatsApp, enquiries or payments in this phase.
 
 Requirements: [docs/product/prd.md](docs/product/prd.md) · Specs: [specs/](specs/) ·
 Plan: [docs/plan/phase1-plan.md](docs/plan/phase1-plan.md) · Decisions: [docs/architecture/adr/](docs/architecture/adr/)
@@ -11,6 +12,7 @@ Plan: [docs/plan/phase1-plan.md](docs/plan/phase1-plan.md) · Decisions: [docs/a
 
 ```
 pnpm install
+pnpm exec playwright install chromium   # once, for the browser smoke test
 pnpm db:start          # local Supabase (Postgres, storage, test mailbox) in Docker
 pnpm env:local         # writes apps/api/.env.local with the local settings
 pnpm dev:api           # API on http://localhost:4000   (separate terminal)
@@ -27,6 +29,12 @@ pnpm dev:web           # web on http://localhost:3000   (separate terminal)
 - Tests: `pnpm test` (creates a separate `re_test` database). Types: `pnpm typecheck`.
 - Reset local data: `pnpm db:reset` (re-applies migrations and master data; deletes all accounts and listings),
   then restart the API so it recreates the storage buckets.
+
+## Working together
+- Two developers share this repo. Rules are in [CLAUDE.md](CLAUDE.md) (section Team): one branch per change (`chg-NNN-slug`), pull requests to `main`, next free CHG/ADR number after `git pull`, migrations named with date and time.
+- Each developer keeps their own `apps/api/.env` (git-ignored): run `pnpm env:local`, then add your own `GEMINI_API_KEY`.
+- Claude Code: `/change` for every behaviour change. After any code change Claude runs the **code-quality** and **test-all** skills; a Stop hook (`.claude/hooks/checks-gate.mjs`) blocks finishing until they ran.
+- Full check by hand: `pnpm typecheck && pnpm test && pnpm test:coverage && pnpm test:smoke` (the last needs the API and web running).
 
 ## Before launch
 - Real email: put SMTP settings in `apps/api/.env` (names in `apps/api/.env.example`).
