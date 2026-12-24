@@ -8,11 +8,16 @@
     "db:reset": "supabase db reset",
     "env:local": "node scripts/local-env.mjs",
     "dev:api": "pnpm --filter @re/api dev",
+    "bot:chat": "pnpm --filter @re/api bot:chat",
+    "bot:templates": "pnpm --filter @re/api bot:templates",
     "dev:web": "pnpm --filter @re/web dev",
     "test": "pnpm -r test",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "test:coverage": "node scripts/req-coverage.mjs",
+    "test:smoke": "node e2e/smoke.mjs"
   },
   "devDependencies": {
+    "playwright": "1.66.1",
     "supabase": "^3.7.0",
     "typescript": "^5.7.0"
   }

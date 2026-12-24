@@ -14,3 +14,7 @@ apps/web/public/maplibre-gl-worker.mjs
 # Private requirement documents: kept on this computer only, not on GitHub
 Requirement Documents/
 docs/reference/
+
+# Browser smoke test screenshots
+e2e/shots/
+.claude/.checks-ran

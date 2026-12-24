@@ -1,10 +1,9 @@
 ---
 name: adr
-description: Record an architecture decision as an ADR in 
-docs/architecture/adr/. Use for decisions that are hard to reverse (database, 
-framework, auth, money format, hosting).
+description: Record an architecture decision as an ADR in docs/architecture/adr/. Use for decisions that are hard to reverse (database, framework, auth, money format, hosting).
 disable-model-invocation: true
-argument-hint: <the decision to make, e.g. choose the database>--
+argument-hint: "<the decision to make, e.g. choose the database>"
+---
 Decision: $ARGUMENTS
 1. Read docs/product/prd.md, docs/architecture/nfr.md, all existing ADRs in 
 docs/architecture/adr/, and docs/templates/adr.md.

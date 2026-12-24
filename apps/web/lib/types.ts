@@ -1,6 +1,6 @@
 import type { ListingInput, FieldError } from "@re/shared";
 
-export interface User { id: number; role: "seller" | "broker"; fullName: string; email: string; mobile: string; createdAt: string; approvalStatus: "pending" | "approved" | "rejected"; approvalReason: string | null }
+export interface User { id: number; role: "seller" | "broker"; fullName: string; email: string | null; mobile: string; createdAt: string; approvalStatus: "pending" | "approved" | "rejected"; approvalReason: string | null }
 export interface Option { id: number; code: string; name: string }
 export interface Meta {
   categories: Option[];

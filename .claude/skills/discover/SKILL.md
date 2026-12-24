@@ -1,9 +1,9 @@
 ---
 name: discover
-description: Turn a one-line app idea into docs/product/vision.md by 
-interviewing me. Use at the very start of a project.
+description: Turn a one-line app idea into docs/product/vision.md by interviewing me. Use at the very start of a project.
 disable-model-invocation: true
-argument-hint: <your idea in one line>--
+argument-hint: "<your idea in one line>"
+---
 Idea: $ARGUMENTS
 1. Read docs/templates/vision.md.
 2. Interview me in small batches (3-5 questions at a time) until every 

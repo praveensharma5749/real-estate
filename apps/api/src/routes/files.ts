@@ -1,15 +1,13 @@
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import sharp, { type OutputInfo } from "sharp";
 import { z } from "zod";
 import { DOCUMENT_MIME, IMAGE_MIME, MAX_DOCUMENTS, MAX_IMAGES, MIN_IMAGES } from "@re/shared";
 import type { AppDeps } from "../deps.js";
 import { requireUser } from "../auth.js";
 import { codeOf, loadMeta } from "../meta.js";
 import { BUCKET_DOCS, BUCKET_IMAGES } from "../storage.js";
-import { fingerprint, sharpness } from "../photos.js";
 import { aiLabel } from "../ai.js";
-import { itemReason, sendBackIfLive } from "../review.js";
+import { BAD_PHOTO, addPhoto, backToReview } from "../addPhoto.js";
 import { VIDEO_MAX_BYTES, VIDEO_MAX_SECONDS, VIDEO_MIME, probe, removeDir, tempDir, writeTemp } from "../video.js";
 
 const Id = z.object({ id: z.coerce.number().int().positive() });
@@ -55,11 +53,6 @@ const sniff = (b: Buffer) =>
 
 export async function fileRoutes(app: FastifyInstance, d: AppDeps) {
   const sql = d.sql;
-  /** LST-020: a file labelled as AI on a live listing sends it to review straight away. */
-  const backToReview = async (kind: "image" | "video", itemId: number) => {
-    const r = await itemReason(sql, kind, itemId);
-    if (r) await sendBackIfLive(sql, await loadMeta(sql), r.listingId, r.reason);
-  };
   const auth = { preHandler: requireUser };
   const ownedListing = async (id: number, userId: number, reply: FastifyReply) => {
     const [l] = await sql`select id, status_id from listings where id = ${id} and user_id = ${userId}`;
@@ -74,54 +67,9 @@ export async function fileRoutes(app: FastifyInstance, d: AppDeps) {
     if (!(await ownedListing(id, req.user!.id, reply))) return;
     const up = await readUpload(req, reply);
     if (!up) return;
-    const badType = { error: "Photos must be JPEG, PNG or WebP" };
-    if (!IMAGE_MIME.includes(up.mime)) return reply.code(400).send(badType);
-    const fmt = await sharp(up.data).metadata().then((m) => m.format, () => null);
-    if (!fmt || !["jpeg", "png", "webp"].includes(fmt)) return reply.code(400).send(badType);
-    const tooMany = { error: `A listing can have at most ${MAX_IMAGES} photos` };
-    const [{ n }] = await sql`select count(*)::int as n from listing_images where listing_id = ${id}`;
-    if (n >= MAX_IMAGES) return reply.code(400).send(tooMany);
-
-    let score: number, fp: string, full: { data: Buffer; info: OutputInfo }, thumb: Buffer;
-    try {   // a damaged file passes the header check but fails to decode
-      score = await sharpness(up.data);
-      fp = await fingerprint(up.data);
-      full = await sharp(up.data).rotate().resize(1920, 1920, { fit: "inside", withoutEnlargement: true }).webp({ quality: 82 }).toBuffer({ resolveWithObject: true });
-      thumb = await sharp(up.data).rotate().resize(640, 480, { fit: "cover" }).webp({ quality: 78 }).toBuffer();
-    } catch { return reply.code(400).send(badType); }
-    if (score < d.config.photoBlurMin) return reply.code(400).send({ error: "This photo is too blurry. Please upload a sharper one." });
-
-    const label = aiLabel(up.data);   // LST-020: read before re-encoding removes it
-    const userId = req.user!.id;
-    const stored: string[] = [];
-    const out = await sql.begin(async (tx) => {
-      await tx`select pg_advisory_xact_lock(${userId})`;   // one upload at a time per user, so two copies cannot both pass
-      const [{ n: now }] = await tx`select count(*)::int as n from listing_images where listing_id = ${id}`;
-      if (now >= MAX_IMAGES) return tooMany;
-      const [dup] = await tx`select l.id, l.ref from listing_images i join listings l on l.id = i.listing_id
-        where l.user_id = ${userId} and i.fingerprint is not null
-          and bit_count(i.fingerprint # ${fp}::bit(64)) <= ${d.config.photoDupMaxDist}
-        order by (l.id = ${id}) desc limit 1`;
-      if (dup) return { error: dup.id === id ? "This photo is already on this listing" : `You have already used this photo on listing ${dup.ref}` };
-      const key = `${id}/${randomUUID()}`;
-      stored.push(`${key}.webp`, `${key}_t.webp`);
-      await d.store.put(BUCKET_IMAGES, `${key}.webp`, full.data, "image/webp");
-      await d.store.put(BUCKET_IMAGES, `${key}_t.webp`, thumb, "image/webp");
-      const [img] = await tx`insert into listing_images (listing_id, path, thumb_path, width, height, bytes, sort_order, is_cover, fingerprint, sharpness, ai_status, ai_reason)
-        values (${id}, ${`${key}.webp`}, ${`${key}_t.webp`}, ${full.info.width}, ${full.info.height}, ${full.data.length},
-          (select coalesce(max(sort_order), -1) + 1 from listing_images where listing_id = ${id}),
-          not exists (select 1 from listing_images where listing_id = ${id} and is_cover), ${fp}::bit(64), ${score},
-          ${label ? "flagged" : "pending"}, ${label})
-        returning id, width, height, is_cover, sort_order, ai_status, ai_reason`;
-      await tx`update listings set updated_at = now() where id = ${id}`;
-      return { img };
-    }).catch(async (e) => {   // nothing is kept when the upload fails part-way
-      await d.store.remove(BUCKET_IMAGES, stored).catch(() => {});
-      throw e;
-    });
+    if (!IMAGE_MIME.includes(up.mime)) return reply.code(400).send(BAD_PHOTO);
+    const out = await addPhoto(d, id, req.user!.id, up.data);
     if ("error" in out) return reply.code(400).send({ error: out.error });
-    if (out.img.aiStatus === "flagged") await backToReview("image", out.img.id);   // LST-020: a labelled file needs no queue
-    d.checks.image(out.img.id);   // LST-020 in the background
     return reply.code(201).send(out.img);
   });
 
@@ -195,7 +143,7 @@ export async function fileRoutes(app: FastifyInstance, d: AppDeps) {
         on conflict (listing_id) do nothing returning id, status, duration_sec::float8`;
       if (!v) return reply.code(400).send({ error: "Remove the current video first" });
       await sql`update listings set updated_at = now() where id = ${id}`;
-      if (label) await backToReview("video", v.id);
+      if (label) await backToReview(sql, "video", v.id);
       d.checks.video(v.id, dir, input, info.duration);
       queued = true;
       return reply.code(201).send(v);
