@@ -26,7 +26,6 @@ export const DUMMY_HASH = "scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAAA==$" + Buffer.
 
 export interface SessionUser {
   id: number; role: "seller" | "broker"; fullName: string; email: string | null; mobile: string; sessionHash: string;
-  approvalStatus: "pending" | "approved" | "rejected";   // AUTH-004 (CHG-006)
 }
 
 /** AUTH-009: 7 days, or 30 with "Keep me signed in". Only the hash of the id is stored. */
@@ -40,7 +39,7 @@ export async function createSession(sql: Sql, userId: number, remember: boolean)
 export async function sessionUser(sql: Sql, sid: string | undefined): Promise<SessionUser | null> {
   if (!sid) return null;
   const h = sha256(sid);
-  const [u] = await sql`select u.id, r.code as role, u.full_name, u.email, u.mobile, u.approval_status
+  const [u] = await sql`select u.id, r.code as role, u.full_name, u.email, u.mobile
     from sessions s join users u on u.id = s.user_id join roles r on r.id = u.role_id
     where s.id_hash = ${h} and s.expires_at > now()`;
   return u ? ({ ...(u as object), sessionHash: h } as SessionUser) : null;

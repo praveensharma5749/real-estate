@@ -23,26 +23,13 @@ Related ADRs: ADR-0005 (password auth)
 - THEN it is refused: at least 8 characters with a letter and a number
 ### Scenario: stored safely
 - THEN the database holds only a salted hash, never the password
-## AUTH-004 Account approval (changed by CHG-006; was: no approval)
-### Scenario: new account waits
+## AUTH-004 No account approval (changed by CHG-014; CHG-006 had added admin approval)
+### Scenario: new account
 - WHEN registration succeeds (seller or broker)
-- THEN the user is logged in and lands on the dashboard, the account is **Pending**, and it appears in the admin's accounts queue (ADM-005)
-### Scenario: approved
-- WHEN the admin approves the account
-- THEN the user can use every Phase 1 feature
-### Scenario: not approved
-- WHEN the admin rejects the account with a reason
-- THEN the account is **Not approved**; the user can still log in and sees "Your account is not approved" with the reason
-### Scenario: existing accounts
-- GIVEN accounts registered before CHG-006
-- THEN they start as Pending and need approval too
-## AUTH-011 What a Pending or Not approved user can do (CHG-006)
-### Scenario: everything disabled
-- GIVEN a Pending or Not approved account
-- WHEN the user tries to add, edit, publish, activate, deactivate, mark sold/rented or delete a listing, or upload a photo, video or document
-- THEN the buttons are disabled with the account message, and the API refuses with 403 "Your account is not approved yet" (or "Your account is not approved")
-### Scenario: still allowed
-- THEN the user can log in and out, see their dashboard and their existing listings (read only), and use Account to change their password [ASSUMPTION]
+- THEN the user is logged in, lands on the dashboard and can add and publish properties at once; the admin is not asked
+### Scenario: accounts made before CHG-014
+- GIVEN an account that was Pending or Not approved
+- THEN it can use every feature, like a new account
 ## AUTH-005 Login with email or mobile
 ### Scenario: by mobile
 - WHEN the user logs in with 9876543210 (or +91 98765 43210) and the right password
@@ -77,3 +64,4 @@ Related ADRs: ADR-0005 (password auth)
 - CHG-001 2026-12-22: v1 WhatsApp login (removed)
 - CHG-002 2026-12-23: rewritten for Phase 1 password login
 - CHG-006 2026-12-23: AUTH-004 account approval by the admin; AUTH-011 limits while not approved
+- CHG-014 2026-12-24: AUTH-004 accounts can list at once, no admin approval; AUTH-011 removed (there is no waiting or not-approved account any more)

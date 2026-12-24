@@ -15,13 +15,13 @@ Run every step even if an earlier one fails, then report. Never read `.env` file
 `pnpm typecheck` — all of shared, api and web must say Done.
 
 ## 3. Full test suite (every feature)
-`pnpm test` — all API tests (accounts, listings, photos and pin, review and AI check, duplicates, account approval, admin). All must pass. A failing test is fixed in the code (or the test, if the spec changed through /change), never skipped or deleted.
+`pnpm test` — all API tests (accounts, listings, photos and pin, review and AI check, duplicates, open accounts, admin). All must pass. A failing test is fixed in the code (or the test, if the spec changed through /change), never skipped or deleted.
 
 ## 4. Requirement coverage
 `pnpm test:coverage` — every requirement ID in `specs/*/spec.md` must appear in a test name (CLAUDE.md rule). A MISSING ID means: write the test (named with the ID) for what the spec says. Only rules that exist only on screen go in the script's `UI_ONLY` list, with the reason, and must be checked in step 5.
 
 ## 5. Browser smoke test (all pages)
-`pnpm test:smoke` — registers a fresh seller, checks the landing page (desktop and phone), the pending-account message, admin login, sidebar, overview, review queue, all listings, accounts, approving, the wizard, My properties and Account, with no console errors. Screenshots in `e2e/shots/`.
+`pnpm test:smoke` — registers a fresh seller, checks the landing page (desktop and phone), that a new account can add at once, admin login, sidebar, overview, review queue, all listings, accounts, the wizard, My properties and Account, with no console errors. Screenshots in `e2e/shots/`.
 - When the development added or changed a page, add a check for it to `e2e/smoke.mjs` (named with its requirement ID) in the same style.
 - If a check fails, open its screenshot, find the cause and fix it.
 

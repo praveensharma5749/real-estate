@@ -488,7 +488,7 @@ async function newDraft(c: StepCtx) {
   c.answers.id = l.id;
   await c.sql`insert into chat_drafts (listing_id) values (${l.id})`;
   await put(c, (i) => { if (code) i.basic.purposeId = idOf(meta.purposes, code); });
-  c.note = c.t.tip;
+  c.note = c.note ? `${c.note}\n\n${c.t.tip}` : c.t.tip;   // after sign-up the "account made" note comes first (CAC-001)
 }
 const resume: Step = {
   async ask(c) { const [l] = await unfinished(c); c.answers.old = l.id; return buttons(c.t.askResume([l.ref, l.typeName, l.locality].filter(Boolean).join(", ")), ["go", c.t.carryOn], ["new", c.t.startNew]); },
@@ -500,11 +500,9 @@ const resume: Step = {
     return nextStep(c);
   },
 };
-/** AUTH-011: only an approved account can change listings. Checked on every message. */
-async function approved(c: StepCtx): Promise<Reply | null> {
-  const a = await accountOf(c);
-  if (a?.status === "approved") return null;
-  return text(!a ? c.t.noAccount(c.webBaseUrl) : a.status === "pending" ? c.t.stillWaiting : c.t.notApproved(a.reason ?? "-"));
+/** Only a chat linked to an account can change listings (AUTH-004: every account can). Checked on every message. */
+async function hasAccount(c: StepCtx): Promise<Reply | null> {
+  return (await accountOf(c)) ? null : text(c.t.noAccount(c.webBaseUrl));
 }
 const DETAILS: DetailKey[] = ["builtUpArea", "carpetArea", "superBuiltUpArea", "plotArea", "bedrooms", "bathrooms", "balconies", "floorNo", "totalFloors", "ageYears",
   "facingId", "coveredParking", "openParking", "furnishingId", "constructionStatusId", "possessionDate", "availableFrom"];
@@ -516,7 +514,7 @@ export const listing: Flow = {
     return nextStep(c);
   },
   async guard(c) {
-    const no = await approved(c);
+    const no = await hasAccount(c);
     if (no || !c.answers.id) return no;
     // Published, sent to review or deleted on the web in the meantime
     const [l] = await c.sql`select s.code from listings l join listing_statuses s on s.id = l.status_id where l.id = ${c.answers.id} and l.user_id = ${c.contact.userId}`;
@@ -590,7 +588,7 @@ async function apply(c: StepCtx): Promise<string> {
 const show = (c: StepCtx, ch: Change) => (ch.kind === "status" ? c.t.status[ch.status] : ch.kind === "available" ? `${c.t.sum.from}: ${ch.date}`
   : `${{ price: c.t.sum.price, rent: c.t.sum.rent, deposit: c.t.sum.deposit, maintenance: c.t.sum.maintenance }[ch.kind]}: ${formatINR(ch.value)}`);
 export const edit: Flow = {
-  guard: approved,
+  guard: hasAccount,
   first: (c) => (c.answers.id ? "confirm" : "which"),
   steps: {
     which: {
@@ -616,14 +614,14 @@ export async function plainChange(flows: Flows, c: StepCtx, input: Input): Promi
   if (!ch) return null;
   const all = await editable(c, ch);
   if (!all.length) return { replies: [text(c.t.nothingToChange)], session: null };
-  if (all.length === 1 && immediate(ch) && !(await approved(c))) { c.answers = { change: ch, id: all[0].id }; return { replies: [text(await apply(c))], session: null }; }
+  if (all.length === 1 && immediate(ch) && !(await hasAccount(c))) { c.answers = { change: ch, id: all[0].id }; return { replies: [text(await apply(c))], session: null }; }
   return begin(flows, "edit", c, { change: ch, ...(all.length === 1 ? { id: all[0].id } : {}) });
 }
 
 // ---------------------------------------------------------------- my listings (CLS-010)
 const mineRows = (c: StepCtx) => c.sql`select l.id, l.ref, l.title, s.code from listings l join listing_statuses s on s.id = l.status_id where l.user_id = ${c.contact.userId} order by l.updated_at desc limit 10`;
 export const mine: Flow = {
-  async guard(c) { return (await approved(c)) ?? ((await mineRows(c)).length ? null : text(c.t.noListings)); },
+  async guard(c) { return (await hasAccount(c)) ?? ((await mineRows(c)).length ? null : text(c.t.noListings)); },
   first: "which",
   steps: { which: {
     async ask(c) { return list(c.t.yourListings, c.t.menuButton, (await mineRows(c)).map((l) => ({ id: String(l.id), title: l.ref, description: short(`${c.t.status[l.code] ?? l.code}: ${l.title ?? "-"}`, 72) }))); },

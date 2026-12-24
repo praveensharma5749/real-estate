@@ -11,7 +11,7 @@ const NAV = [
   { href: "/admin", label: "Overview", short: "Overview", icon: LayoutDashboard, count: null },
   { href: "/admin/reviews", label: "Review queue", short: "Reviews", icon: Inbox, count: "reviews" },
   { href: "/admin/listings", label: "Listings", short: "Listings", icon: Building2, count: null },
-  { href: "/admin/accounts", label: "Accounts", short: "Accounts", icon: Users, count: "accounts" },
+  { href: "/admin/accounts", label: "Accounts", short: "Accounts", icon: Users, count: null },
 ] as const;
 
 // ADM-001: confirm the admin session with the API; an expired cookie goes back to the admin login.
@@ -19,15 +19,15 @@ const NAV = [
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const path = usePathname();
-  const [counts, setCounts] = useState<{ reviews: number; accounts: number } | null>(null);
+  const [counts, setCounts] = useState<{ reviews: number } | null>(null);
   const [admin, setAdmin] = useState<{ username: string } | null>(null);
   useEffect(() => {
     api<{ admin: { username: string } | null }>("/admin/auth/session").then(({ admin }) => (admin ? setAdmin(admin) : router.replace("/admin/login")), () => router.replace("/admin/login"));
   }, [router]);
-  // How many listings and accounts wait, shown next to their links
+  // How many listings wait for review, shown next to the link
   useEffect(() => {
-    if (admin) api<{ counts: { inReview: number; accountsPending: number } }>("/admin/overview")
-      .then((r) => setCounts({ reviews: r.counts.inReview, accounts: r.counts.accountsPending }), () => {});
+    if (admin) api<{ counts: { inReview: number } }>("/admin/overview")
+      .then((r) => setCounts({ reviews: r.counts.inReview }), () => {});
   }, [admin, path]);
 
   async function logout() {

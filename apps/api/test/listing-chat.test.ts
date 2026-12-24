@@ -18,13 +18,15 @@ const en = T.en;
 const post = (url: string, payload: object, cookie = "") => b.app.inject({ method: "POST", url: `/api/v1${url}`, payload, headers: cookie ? { cookie } : {} });
 const admin = async () => cookieOf(await post("/admin/auth/login", { username: "admin", password: "12345678" }));
 
-/** An approved account made in chat; the notice and alerts are answered. */
+/** An account made in chat (AUTH-004: it can list at once); the notice and alerts are answered; back at the menu. */
 async function account(role: "seller" | "broker" = "seller", who?: Who) {
   await b.say("hi", who); await b.say(tap(role === "broker" ? "lister" : "sell"), who); await b.say(tap("yes"), who); await b.say(tap("yes"), who); await b.say(tap("yes"), who);
   await b.say(/^\d{6}/.exec(b.texts.at(-1)!.text)![0], who);
   if (role === "broker") { await b.say(tap("broker"), who); await b.say("Ravi Mehta", who); await b.say("Mehta Homes", who); await b.say("12 MI Road", who); await b.say("Jaipur", who); await b.say(tap("same"), who); }
   else await b.say("Priya Sharma", who);
-  await b.sql`update users set approval_status = 'approved'`;
+  // CAC-001: the listing questions begin at once; these tests start their own listing, so drop that draft and conversation
+  const [l] = await b.sql`delete from listings where id = (select max(id) from listings) returning user_id`;
+  await b.sql`delete from wa_conversations where contact_id = (select id from wa_contacts where user_id = ${l.userId})`;
 }
 let n = 0;
 const photo = async (file?: Buffer) => { const id = `m${++n}`; b.files.set(id, file ?? (await jpeg())); return { type: "image", image: { id, mime_type: "image/jpeg" } }; };
@@ -238,12 +240,8 @@ describe("CLS listing by chat", () => {
     await b.bot.minute(); await b.run();
     expect(textOf(b.sent.at(-1)!.message)).toBe(`Your listing ${l.ref} was checked and is now live.`);
   });
-  it("CLS-001 stops at once when the account is no longer approved, or the draft was finished on the web", async () => {
+  it("CLS-001 stops at once when the draft was finished on the web", async () => {
     await account(); await start("rent_out");
-    await b.sql`update users set approval_status = 'pending'`;
-    expect(await last(await choose("property_categories", "residential"))).toBe(en.stillWaiting);
-    await b.sql`update users set approval_status = 'approved'`;
-    await b.say("menu"); await b.say(tap("rent_out")); await b.say(tap("go"));
     await b.sql`delete from listings`;
     expect(await last(await choose("property_categories", "residential"))).toBe(en.notDraft);
   });

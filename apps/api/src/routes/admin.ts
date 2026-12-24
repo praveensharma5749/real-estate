@@ -48,12 +48,10 @@ const kindsOf = (reasons: string[], possibleDuplicate: boolean) => {
   return [...k];
 };
 
-/** ADM-005 / ADM-011: one account row with broker details, decision history and number of listings. */
-const ACCOUNT = (sql: Sql) => sql`u.id, r.code as role, u.full_name, u.email, u.mobile, u.created_at, u.approval_status, u.approval_reason,
+/** ADM-011: one account row with broker details and number of listings. */
+const ACCOUNT = (sql: Sql) => sql`u.id, r.code as role, u.full_name, u.email, u.mobile, u.created_at,
   b.agency_name, b.business_address, ci.name as city_name, b.business_phone, b.business_email, b.rera_agent_number,
-  (select count(*)::int from listings x where x.user_id = u.id) as listing_count,
-  coalesce((select json_agg(json_build_object('action', x.action, 'reason', x.reason, 'createdAt', x.created_at, 'adminUsername', a.username) order by x.id)
-    from account_reviews x join admins a on a.id = x.admin_id where x.user_id = u.id), '[]') as history`;
+  (select count(*)::int from listings x where x.user_id = u.id) as listing_count`;
 const ACCOUNT_FROM = (sql: Sql) => sql`users u join roles r on r.id = u.role_id left join broker_profiles b on b.user_id = u.id left join cities ci on ci.id = b.city_id`;
 
 const Id = z.object({ id: z.coerce.number().int().positive() });
@@ -183,7 +181,6 @@ export async function adminRoutes(app: FastifyInstance, d: AppDeps) {
     const [counts] = await sql`select
         (select count(*)::int from listings l join listing_statuses s on s.id = l.status_id where s.code = 'in_review') as in_review,
         (select count(*)::int from listings l join listing_statuses s on s.id = l.status_id where s.code = 'in_review' and l.possible_duplicate) as possible_duplicate,
-        (select count(*)::int from users where approval_status = 'pending') as accounts_pending,
         (select count(*)::int from listings l join listing_statuses s on s.id = l.status_id where s.code = 'active') as active,
         (select count(*)::int from listings) as listings,
         (select count(*)::int from users) as users`;
@@ -191,9 +188,7 @@ export async function adminRoutes(app: FastifyInstance, d: AppDeps) {
       from listings l join listing_statuses s on s.id = l.status_id
         join lateral (select reasons, created_at from listing_reviews where listing_id = l.id and action = 'submitted' order by id desc limit 1) r on true
       where s.code = 'in_review' order by r.created_at, l.id limit 5`;
-    const accounts = await sql`select u.id, u.full_name, r.code as role, u.created_at from users u join roles r on r.id = u.role_id
-      where u.approval_status = 'pending' order by u.created_at, u.id limit 5`;
-    return { counts, reviews: reviews.map((r) => ({ ...r, kinds: kindsOf(r.reasons, r.possibleDuplicate) })), accounts };
+    return { counts, reviews: reviews.map((r) => ({ ...r, kinds: kindsOf(r.reasons, r.possibleDuplicate) })) };
   });
 
   // ADM-010 all listings (read only)
@@ -247,28 +242,17 @@ export async function adminRoutes(app: FastifyInstance, d: AppDeps) {
       await d.notifyUser?.(l.userId, { template, params: [l.ref, ...(why ? [why.slice(0, 300)] : [])], dedupeKey: `review:${l.review}` });
     } catch (err) { req.log.error({ err }, "WhatsApp notice failed"); }
   }
-  /** CAC-006: a WhatsApp notice to the account's owner. The decision stands even if this fails. */
-  async function tell(req: FastifyRequest, userId: number, template: "account_approved" | "account_rejected", reason?: string) {
-    try {
-      const [u] = await sql`select u.full_name, (select max(id) from account_reviews where user_id = u.id) as review from users u where u.id = ${userId}`;
-      await d.notifyUser?.(userId, { template, params: [u.fullName, ...(reason ? [reason.slice(0, 300)] : [])], dedupeKey: `account:${userId}:${u.review}` });
-    } catch (err) { req.log.error({ err }, "WhatsApp notice failed"); }
-  }
-
-  // ADM-005 accounts waiting for approval (and the other lists)
+  // ADM-011 all users, newest first, with search
   app.get("/admin/accounts", auth, async (req) => {
     const q = z.object({
-      status: z.enum(["pending", "approved", "rejected", "all"]).default("pending"),
-      q: z.string().trim().max(100).optional(),                                               // ADM-011
+      q: z.string().trim().max(100).optional(),
       page: z.coerce.number().int().min(1).max(1000).default(1),
     }).parse(req.query);
     const like = q.q ? `%${q.q.replace(/[\\%_]/g, (c) => "\\" + c)}%` : null;
-    const where = sql`true ${q.status === "all" ? sql`` : sql`and u.approval_status = ${q.status}`}
-      ${like ? sql`and (u.full_name ilike ${like} or u.email ilike ${like} or u.mobile ilike ${like})` : sql``}`;
+    const where = sql`true ${like ? sql`and (u.full_name ilike ${like} or u.email ilike ${like} or u.mobile ilike ${like})` : sql``}`;
     const [{ total }] = await sql`select count(*)::int as total from users u where ${where}`;
     const items = await sql`select ${ACCOUNT(sql)} from ${ACCOUNT_FROM(sql)} where ${where}
-      order by ${q.status === "pending" ? sql`u.created_at asc` : sql`u.created_at desc`}, u.id
-      limit ${PAGE} offset ${(q.page - 1) * PAGE}`;
+      order by u.created_at desc, u.id limit ${PAGE} offset ${(q.page - 1) * PAGE}`;
     return { items, total, page: q.page, pageSize: PAGE };
   });
 
@@ -279,36 +263,6 @@ export async function adminRoutes(app: FastifyInstance, d: AppDeps) {
     if (!account) return reply.code(404).send({ error: "Account not found" });
     const listings = await sql`select ${CARD(sql)} from ${CARD_FROM(sql)} where l.user_id = ${id} order by l.created_at desc, l.id desc`;
     return { account, listings };
-  });
-
-  // ADM-006
-  app.post("/admin/accounts/:id/approve", auth, async (req, reply) => {
-    const { id } = Id.parse(req.params);
-    const done = await sql.begin(async (tx) => {
-      const [u] = await tx`update users set approval_status = 'approved', approval_reason = null
-        where id = ${id} and approval_status <> 'approved' returning id`;
-      if (u) await tx`insert into account_reviews (user_id, action, admin_id) values (${id}, 'approved', ${req.admin!.id})`;
-      return u ? "ok" : (await tx`select 1 from users where id = ${id}`).length ? "already" : "missing";
-    });
-    if (done === "missing") return reply.code(404).send({ error: "Account not found" });
-    if (done === "already") return reply.code(409).send({ error: "This account is already approved" });
-    await tell(req, id, "account_approved");
-    return { approvalStatus: "approved" };
-  });
-  app.post("/admin/accounts/:id/reject", auth, async (req, reply) => {
-    const { id } = Id.parse(req.params);
-    const { reason } = z.object({ reason: z.string().trim().max(1000).default("") }).parse(req.body ?? {});
-    if (!reason) return reply.code(400).send({ errors: [{ field: "reason", message: "Write the reason the user will see" }] });
-    const done = await sql.begin(async (tx) => {
-      const [u] = await tx`update users set approval_status = 'rejected', approval_reason = ${reason}
-        where id = ${id} and approval_status = 'pending' returning id`;
-      if (u) await tx`insert into account_reviews (user_id, action, admin_id, reason) values (${id}, 'rejected', ${req.admin!.id}, ${reason})`;
-      return u ? "ok" : (await tx`select 1 from users where id = ${id}`).length ? "not_pending" : "missing";
-    });
-    if (done === "missing") return reply.code(404).send({ error: "Account not found" });
-    if (done === "not_pending") return reply.code(409).send({ error: "This account is not waiting for approval" });
-    await tell(req, id, "account_rejected", reason);
-    return { approvalStatus: "rejected" };
   });
 
   // ADM-002 media (BR-004: the admin may see everything of a listing)

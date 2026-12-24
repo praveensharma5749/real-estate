@@ -5,10 +5,8 @@ Owners and brokers add a property for sale or rent in WhatsApp. The first part o
 The same rules, photo checks and admin review as the web form (LST-*, MNG-*) apply, because the same code runs.
 ## CLS-001 Start
 ### Scenario: from the menu
-- WHEN a person with an approved account picks Sell or Rent out
+- WHEN a person with an account picks Sell or Rent out
 - THEN the questions begin; "I'm a broker or builder" first asks sale or rent
-### Scenario: not approved, or approval taken away half-way
-- THEN the bot says so and nothing more is changed (AUTH-011)
 ### Scenario: only this type's questions
 - THEN a plot is never asked about bedrooms, and a sale never about rent or deposit; the rules come from the database, as on the web
 ### Scenario: Hindi
@@ -99,3 +97,4 @@ documents and badges (OWN-13, SON-05); listing card (OWN-14); visit times (OWN-1
 plot approval details and the other missing fields (CHG-010); lease listings (web only).
 ## Change log
 - CHG-012 2026-12-23: first version
+- CHG-014 2026-12-24: CLS-001 any account can list; the not-approved scenario is removed (AUTH-004)

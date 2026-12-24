@@ -132,7 +132,8 @@ async function create(c: StepCtx): Promise<null> {
     values (${u.id}, ${a.agency}, ${a.address}, ${a.city}, ${a.businessPhone})`;
   await c.sql`insert into user_consents (user_id, purpose, version) values (${u.id}, 'chat_privacy', ${NOTICE_VERSION}), (${u.id}, 'age_18_plus', ${NOTICE_VERSION})`;
   await c.sql`update wa_contacts set user_id = ${u.id} where id = ${c.contactId}`;
-  a.end = c.t.accountWaiting;
+  c.contact.userId = u.id;
+  a.made = true;
   return null;
 }
 
@@ -145,13 +146,18 @@ export const signup: Flow = {
     agency: words((c) => c.t.askAgency, 2, 120, () => "address"),
     address: words((c) => c.t.askBusinessAddress, 5, 300, () => "city"),
   },
-  finish: (c) => text(c.answers.end),
+  // AUTH-004 (CHG-014): no approval, so the listing questions begin as soon as the account is made (CAC-001)
+  finish(c) {
+    if (!c.answers.made) return text(c.answers.end);
+    c.note = c.t.accountMade;
+    return { go: "listing", answers: { intent: c.answers.intent } };
+  },
 };
 
-export interface Account { id: number; role: "seller" | "broker"; fullName: string; status: "pending" | "approved" | "rejected"; reason: string | null; chatOnly: boolean }
+export interface Account { id: number; role: "seller" | "broker"; fullName: string; chatOnly: boolean }
 export async function accountOf(c: Pick<StepCtx, "sql" | "contact">): Promise<Account | null> {
   if (!c.contact.userId) return null;
-  const [u] = await c.sql`select u.id, r.code as role, u.full_name, u.approval_status as status, u.approval_reason as reason, u.password_hash is null as chat_only
+  const [u] = await c.sql`select u.id, r.code as role, u.full_name, u.password_hash is null as chat_only
     from users u join roles r on r.id = u.role_id where u.id = ${c.contact.userId}`;
   return (u as Account | undefined) ?? null;
 }

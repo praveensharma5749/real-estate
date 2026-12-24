@@ -9,7 +9,7 @@ const root = join(import.meta.dirname, "..");
 const UI_ONLY = {
   "LND-001": "landing page content (smoke test)", "LND-002": "landing page content (smoke test)",
   "ADM-008": "admin layout (smoke test)",
-  "LST-001": "wizard steps (smoke test; drafts are LST-002)", "DSH-004": "account message on the dashboard (smoke test; API in AUTH-011)",
+  "LST-001": "wizard steps (smoke test; drafts are LST-002)",
 };
 
 const ids = new Map();   // id → spec file

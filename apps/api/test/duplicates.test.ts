@@ -261,12 +261,12 @@ describe("ADM-009 ADM-010 ADM-011 admin console", () => {
       await publish(b.cookie, copy.id, true);
       return { copy };
     })();
-    const waiting = await register(c.app, { fullName: "Waiting User" }, { pending: true });
+    await register(c.app, { fullName: "Third User" });
     const cookie = await admin();
     const o = (await req("GET", "/admin/overview", cookie)).json();
-    expect(o.counts).toEqual({ inReview: 1, possibleDuplicate: 1, accountsPending: 1, active: 1, listings: 2, users: 3 });
+    expect(o.counts).toEqual({ inReview: 1, possibleDuplicate: 1, active: 1, listings: 2, users: 3 });   // CHG-014: no pending accounts
     expect(o.reviews.map((x: any) => x.id)).toEqual([copy.id]);
-    expect(o.accounts).toEqual([expect.objectContaining({ id: waiting.id, fullName: "Waiting User", role: "seller" })]);
+    expect(o).not.toHaveProperty("accounts");
   });
 
   it("ADM-010 every listing of every user and status; search, filters and a read-only view of a draft", async () => {
@@ -296,20 +296,21 @@ describe("ADM-009 ADM-010 ADM-011 admin console", () => {
     expect((await req("GET", "/admin/listings", a.cookie)).statusCode).toBe(401);
   });
 
-  it("ADM-011 all users with search and listing counts; one user with details, history and listings", async () => {
+  it("ADM-011 all users with search and listing counts; one user with details and listings", async () => {
     const a = await register(c.app, { fullName: "Asha Verma" });
-    await register(c.app, { fullName: "Bharat Joshi" }, { pending: true });
+    await register(c.app, { fullName: "Bharat Joshi" });
     const l = await flat(a.cookie);
     await publish(a.cookie, l.id);
     const cookie = await admin();
-    const all = (await req("GET", "/admin/accounts?status=all", cookie)).json();
+    const all = (await req("GET", "/admin/accounts", cookie)).json();
     expect(all.total).toBe(2);
-    expect(all.items.find((x: any) => x.id === a.id)).toMatchObject({ fullName: "Asha Verma", approvalStatus: "approved", listingCount: 1 });
-    const found = (await req("GET", `/admin/accounts?status=all&q=${encodeURIComponent(a.body.email as string)}`, cookie)).json();
+    expect(all.items.find((x: any) => x.id === a.id)).toMatchObject({ fullName: "Asha Verma", listingCount: 1 });
+    const found = (await req("GET", `/admin/accounts?q=${encodeURIComponent(a.body.email as string)}`, cookie)).json();
     expect(found.items.map((x: any) => x.id)).toEqual([a.id]);
-    expect((await req("GET", "/admin/accounts?status=all&q=bharat", cookie)).json().total).toBe(1);
+    expect((await req("GET", "/admin/accounts?q=bharat", cookie)).json().total).toBe(1);
     const one = (await req("GET", `/admin/accounts/${a.id}`, cookie)).json();
-    expect(one.account).toMatchObject({ id: a.id, fullName: "Asha Verma", email: a.body.email, history: [] });
+    expect(one.account).toMatchObject({ id: a.id, fullName: "Asha Verma", email: a.body.email });
+    expect(one.account).not.toHaveProperty("history");
     expect(one.listings.map((x: any) => x.id)).toEqual([l.id]);
     expect((await req("GET", "/admin/accounts/999999", cookie)).statusCode).toBe(404);
   });

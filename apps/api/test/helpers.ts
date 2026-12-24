@@ -18,7 +18,6 @@ export async function setup(): Promise<Ctx> {
   const config = loadConfig();
   config.databaseUrl = (process.env.TEST_ADMIN_DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres").replace(/\/[^/]+$/, `/${TEST_DB}`);
   const sql = makeDb(config.databaseUrl);
-  testSql = sql;
   const mails: Mail[] = [];
   const store = memoryStore();
   const mail = { fail: false };
@@ -59,15 +58,12 @@ export function cookieOf(res: { headers: Record<string, unknown> }): string {
   return first.split(";")[0];
 }
 
-/** Registers a user and returns their session cookie and id. */
-let testSql: Sql;
-/** Registers a user. AUTH-004 (CHG-006): new accounts wait for the admin; tests get an approved account unless `pending`. */
-export async function register(app: FastifyInstance, over: Record<string, unknown> = {}, opts: { pending?: boolean } = {}) {
+/** Registers a user and returns their session cookie and id (AUTH-004: the account can list at once). */
+export async function register(app: FastifyInstance, over: Record<string, unknown> = {}) {
   const body = regBody(over);
   const res = await app.inject({ method: "POST", url: "/api/v1/auth/register", payload: body });
   if (res.statusCode !== 201) throw new Error(`register failed ${res.statusCode} ${res.body}`);
   const id = res.json().user.id as number;
-  if (!opts.pending) await testSql`update users set approval_status = 'approved' where id = ${id}`;
   return { cookie: cookieOf(res), id, body };
 }
 

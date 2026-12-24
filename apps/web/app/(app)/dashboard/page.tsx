@@ -8,7 +8,7 @@ import { Alert, ButtonLink, EmptyState, StatusBadge, useConfirm, useToast } from
 import { api } from "@/lib/api";
 import { ReasonsLine, useReviewConfirm } from "@/components/ReviewDialog";
 import { DuplicateTag } from "@/components/Compare";
-import { useCanEdit, useSession } from "@/lib/session";
+import { useSession } from "@/lib/session";
 import type { Card } from "@/lib/types";
 
 interface Dash { firstName: string; role: string; counts: { total: number; active: number; draft: number; inactive: number; sold: number; rented: number; inReview: number; changesNeeded: number }; recent: Card[] }
@@ -25,7 +25,6 @@ function Dashboard() {
   const load = useCallback(() => { api<Dash>("/dashboard").then(setD, () => toast("Could not load the dashboard. Refresh to try again.", "error")); }, [toast]);
   useEffect(load, [load]);
   const actionsFor = useListingActions(load, confirm, ask);
-  const canEdit = useCanEdit();
 
   const hour = new Date().getHours();
   const greet = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
@@ -44,14 +43,14 @@ function Dashboard() {
           <p className="text-sm font-medium text-muted">{greet}</p>
           <h1 className="mt-1 text-3xl font-bold sm:text-4xl">Welcome, {d?.firstName ?? user.fullName.split(" ")[0]}</h1>
         </div>
-        <ButtonLink href="/properties/new" size="lg" className="shadow-glow" disabled={!canEdit}><Plus className="size-4" />Add property</ButtonLink>
+        <ButtonLink href="/properties/new" size="lg" className="shadow-glow"><Plus className="size-4" />Add property</ButtonLink>
       </div>
       {d && d.counts.changesNeeded > 0 && (
         <Alert tone="error" title={`${d.counts.changesNeeded} listing${d.counts.changesNeeded > 1 ? "s need" : " needs"} changes`}>
           Our team asked for changes before {d.counts.changesNeeded > 1 ? "they go" : "it goes"} live. <Link href="/properties?status=changes_needed" className="font-semibold underline">See what to change</Link>
         </Alert>
       )}
-      {welcome && canEdit && <Alert tone="success" title="Your account is ready">You can add your first property now — save it as a draft anytime and publish when it’s complete.</Alert>}
+      {welcome && <Alert tone="success" title="Your account is ready">You can add your first property now — save it as a draft anytime and publish when it’s complete.</Alert>}
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {stats.map((s) => (
@@ -76,7 +75,7 @@ function Dashboard() {
             <div className="space-y-3 p-5">{[0, 1, 2].map((i) => <div key={i} className="flex gap-4"><div className="skeleton size-16" /><div className="flex-1 space-y-2"><div className="skeleton h-4 w-2/3" /><div className="skeleton h-3 w-1/3" /></div></div>)}</div>
           ) : d.recent.length === 0 ? (
             <EmptyState icon={<Building2 className="size-7" />} title="No properties yet" body="Add your first property. It takes a few minutes, and you can save a draft at any step."
-              action={<ButtonLink href="/properties/new" disabled={!canEdit}><Plus className="size-4" />Add your first property</ButtonLink>} />
+              action={<ButtonLink href="/properties/new"><Plus className="size-4" />Add your first property</ButtonLink>} />
           ) : (
             <ul className="divide-y divide-line">
               {d.recent.map((c) => (
@@ -108,7 +107,7 @@ function Dashboard() {
             <Sparkles className="relative size-6 text-sand-300" />
             <h3 className="relative mt-4 text-lg font-semibold text-white">Quick add</h3>
             <p className="relative mt-1 text-sm text-brand-100/80">Start with the basics — title and type — and finish the rest later.</p>
-            <Link href={canEdit ? "/properties/new" : "#"} aria-disabled={!canEdit} onClick={(e) => { if (!canEdit) e.preventDefault(); }} className={`${canEdit ? "" : "pointer-events-none opacity-50 "}relative mt-5 inline-flex h-10 items-center gap-2 rounded-xl bg-sand-300 px-4 text-sm font-semibold text-brand-950 transition hover:bg-sand-200`}><Plus className="size-4" />New listing</Link>
+            <Link href="/properties/new" className="relative mt-5 inline-flex h-10 items-center gap-2 rounded-xl bg-sand-300 px-4 text-sm font-semibold text-brand-950 transition hover:bg-sand-200"><Plus className="size-4" />New listing</Link>
           </div>
           {d && (d.counts.inReview > 0 || d.counts.changesNeeded > 0) && (
             <div className="card p-5 text-sm">

@@ -5,7 +5,7 @@ Related ADRs: ADR-0011 (accounts without email or password), ADR-0005, ADR-0010
 ### Scenario: owner
 - GIVEN a person who agreed to the notice and picked Rent out or Sell, with no account linked to this chat
 - WHEN they confirm their mobile number with a code (CAC-002) and give their full name
-- THEN a Seller account exists with that number, no email and no password, linked to this chat, and it waits for the admin like any other (AUTH-004)
+- THEN a Seller account exists with that number, no email and no password, linked to this chat; the bot says the account is made and the listing questions begin at once (AUTH-004, CLS-001)
 ### Scenario: broker
 - THEN a broker also gives agency name, business address, city and business phone, as on the web (AUTH-002)
 ### Scenario: builder
@@ -47,15 +47,10 @@ Related ADRs: ADR-0011 (accounts without email or password), ADR-0005, ADR-0010
 - THEN "This link has expired. Type login in the chat for a new one."
 ### Scenario: not linked
 - THEN they are told how to get an account
-## CAC-006 Approval and leaving
-### Scenario: waiting
-- WHILE the account is Pending or Not approved
-- THEN choosing Sell or Rent out says so (with the admin's reason if not approved) and nothing can be listed (AUTH-011)
-### Scenario: decided
-- WHEN the admin approves or rejects an account linked to a chat
-- THEN the person is told on WhatsApp, if they accept alerts
+## CAC-006 Leaving (changed by CHG-014; approval removed)
 ### Scenario: delete me
 - WHEN a person with a chat-made account confirms `delete me`
 - THEN the question says the account and its listings go too, and they do, files included. An account that has a password is kept, as before (CNV-007)
 ## Change log
 - CHG-011 2026-12-23: first version
+- CHG-014 2026-12-24: CAC-001 the listing questions begin right after sign-up; CAC-006 approval scenarios removed (AUTH-004)

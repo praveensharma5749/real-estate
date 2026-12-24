@@ -49,8 +49,8 @@ A flow is a list of steps. A step has one question, the answers it accepts, and 
 - THEN alerts are off at once and waiting notifications are cancelled; chat replies still work; `start` turns alerts on again
 ## CNV-006 Where each choice leads today
 ### Scenario: rent out, sell, broker
-- THEN a person with no account signs up in the chat (CAC-001); where chat sign-up is off they get the web app's address and are told the team checks each new account first (AUTH-004)
-- AND a person whose account is waiting or not approved is told so (CAC-006); an approved one starts the listing in chat (CLS-001)
+- THEN a person with no account signs up in the chat (CAC-001); where chat sign-up is off they get the web app's address (AUTH-004)
+- AND a person with an account starts the listing in chat (CLS-001)
 ### Scenario: find a rental, buy
 - THEN they are told search is not open yet; no promise of a date
 ## CNV-007 My data and delete me
@@ -84,3 +84,4 @@ A flow is a list of steps. A step has one question, the answers it accepts, and 
 - CHG-009 2026-12-23: first version
 - CHG-012 2026-12-23: CNV-003 my listings; CNV-006 listing in chat; CNV-009 photo limit
 - CHG-011 2026-12-23: CNV-006 sign-up in chat; CNV-007 chat accounts are deleted too
+- CHG-014 2026-12-24: CNV-006 no waiting or not-approved accounts (AUTH-004)
