@@ -1,5 +1,5 @@
 # Listings — create and edit
-Source: prd.md LST-001 to LST-021, BR-002, BR-003
+Source: prd.md LST-001 to LST-028, BR-002, BR-003
 Related ADRs: ADR-0006 (normalised data), ADR-0002 (sharp for images), ADR-0008 (photo checks, address to pin), ADR-0009 (video, AI check, review)
 ## LST-001/002 Wizard and drafts
 ### Scenario: save a draft early
@@ -211,6 +211,98 @@ Related ADRs: ADR-0006 (normalised data), ADR-0002 (sharp for images), ADR-0008 
 - THEN the owner sees the tag on the listing and can open Compare from it
 ### Scenario: only the admin clears it
 - THEN the owner cannot remove the tag or mark the listing "Not a duplicate"
+## LST-025 Property questions on the Property details step (CHG-013)
+### Scenario: shown under the details
+- WHEN a user on the Property details step has chosen a residential type
+- THEN below the existing detail fields they see the six question groups in this order: Colony and building, Security, How far is the nearest…, Surroundings, Inside the home, Parking and access
+### Scenario: only residential for now
+- WHEN the type is commercial or land
+- THEN no questions are shown [ASSUMPTION A31]
+### Scenario: all optional
+- WHEN a user answers none, some or all of the questions
+- THEN the draft saves and the listing publishes exactly as before; missing answers are never listed as missing (LST-013 unchanged)
+### Scenario: change or clear an answer
+- WHEN the user picks another option, or picks the chosen option again
+- THEN the answer changes, or is cleared
+### Scenario: kept like other fields
+- WHEN the user saves a draft, moves between steps or edits the listing later
+- THEN the answers are still there (LST-002)
+### Scenario: progress
+- THEN each group shows how many of its questions are answered, e.g. "3 of 7 answered"
+## LST-026 Questions and answers from master data (CHG-013)
+### Scenario: data, not code
+- THEN the questions, their groups, order, answer options, single or multiple choice, and which property categories see them are read from the database (BR-002, ADR-0006); a new question or option is a data change only
+### Scenario: multiple choice
+- WHEN a question allows several answers (CCTV cameras, drinking water)
+- THEN the user can tick more than one; "None" clears the others, and ticking another option clears "None"
+## LST-027 Server checks the answers (CHG-013)
+### Scenario: wrong option
+- WHEN the API receives an option that does not belong to the question, a question that does not exist, or two answers to a single-choice question
+- THEN it is refused with a field error (LST-015)
+### Scenario: "None" with another option
+- THEN it is refused with "None cannot be combined with other answers"
+### Scenario: question does not apply
+- WHEN answers are sent for a type whose category does not see that question (or the type changes to such a type)
+- THEN they are not stored (same as LST-005)
+## LST-028 Answers shown (CHG-013)
+### Scenario: owner and admin
+- WHEN the owner opens the property page, or the admin opens the listing in the console
+- THEN the answered questions are shown under the same six groups; unanswered questions and empty groups are not shown
+### Scenario: review step
+- THEN the Review & publish preview shows them the same way
+### Scenario: not in duplicate compare
+- THEN the compare table (LST-024, A14) does not include them [ASSUMPTION A34]
+
+### Questions and options (seed data, CHG-013)
+Single choice unless marked (multiple). Options marked * were not given in the request [ASSUMPTION A32].
+
+Colony and building
+1. Is the home inside a gated (closed) colony? Yes / No
+2. How many entry and exit gates are there? 1 / 2 / 3+
+3. Is the colony road wide enough for two cars? Yes / No
+4. Is the home on a main road, inner road or dead-end lane? Main road / Inner road / Dead-end lane *
+5. Is it a corner property? Yes / No
+6. How many homes share the same floor? 1 / 2 / 3–4 / 5+
+7. Is there a lift, and does it work during power cuts? Yes, works in power cuts / Yes, but not in power cuts / No lift *
+
+Security
+8. Is there a guard for the building? 24 hours / Night only / No
+9. Are there CCTV cameras? (multiple) Gate / Parking / Every floor / None
+10. Is there an intercom or video doorbell? Yes / No
+11. Are visitors' names recorded at the gate? Yes / No
+12. Is there a boundary wall around the property? Full / Partial / No
+13. Are the street lights outside working? All / Some / None
+
+How far from this property is the nearest… (each: Under 500 m / 500 m–1 km / 1–3 km / 3–5 km / Over 5 km)
+14. Hospital with emergency care  15. Medical store  16. School  17. College  18. Grocery shop or vegetable market
+19. Shopping mall  20. Restaurant  21. Park or playground  22. Bus stop or metro station  23. Railway station
+24. Airport  25. Police station  26. Fire station  27. Petrol pump or EV charging point  28. Bank or ATM  29. Place of worship
+
+Surroundings
+30. How crowded is the area? Quiet / Moderate / Busy
+31. Can you hear traffic inside the home? No / A little / A lot
+32. Is there a market, bar or marriage hall within 200 m? Yes / No *
+33. Is there an open drain, garbage dump or factory nearby? Yes / No *
+34. Are there high-tension wires or a mobile tower close by? Yes / No *
+35. Does the road flood during heavy rain? Never / Sometimes / Often
+36. Are stray dogs a problem in the lane? Yes / No *
+37. Is there empty land next door where a building could come up? Yes / No *
+
+Inside the home
+38. Does sunlight come into the main rooms? Morning / Evening / All day / Very little
+39. Do all rooms have a window? Yes / No
+40. Does the balcony face a road, park, building or open space? Road / Park / Building / Open space / No balcony *
+41. Is there any leakage or damp on the walls? Yes / No *
+42. Does water come 24 hours? Yes / Fixed times
+43. Is the drinking water municipal, borewell or tanker? (multiple) [ASSUMPTION A33] Municipal / Borewell / Tanker
+44. Is there a piped gas connection? Yes / No
+45. Does the kitchen have a separate utility area? Yes / No *
+
+Parking and access
+46. Does the home have its own parking space? Covered / Open / None
+47. Can visitors park inside? Yes / No
+48. Can an ambulance or fire engine reach the building? Yes / No *
+49. Can a wheelchair reach the home without stairs? Yes / No *
 ## Change log
 - CHG-001 2026-12-22: v1 sale listing (removed)
 - CHG-002 2026-12-23: rewritten for Phase 1 (sale/rent/lease, all categories, wizard)
@@ -218,3 +310,4 @@ Related ADRs: ADR-0006 (normalised data), ADR-0002 (sharp for images), ADR-0008 
 - CHG-005 2026-12-23: LST-013 flagged listings go to review; LST-019 video, LST-020 AI check, LST-021 same address
 - CHG-007 2026-12-23: LST-021 other users only, LST-022 own listing at same address, LST-023 same photos, LST-024 compare
 - CHG-008 2026-12-23: LST-023 photos are compared only within the same user's listings (refused at upload, LST-016); other users' photos are never flagged
+- CHG-013 2026-12-24: LST-025 to LST-028 property questions on the Property details step (optional, residential, from master data)

@@ -104,6 +104,36 @@ await check("AUTH-011 after approval the message is gone; LST-001 the wizard ope
   await user.getByLabel("Title").fill("Smoke test flat");
   await shot(user, "wizard");
 });
+await check("LST-025 property questions on the details step: answer, change, None alone; LST-028 shown on the property page", async () => {
+  const id = await user.evaluate(async () => {
+    const meta = await (await fetch("/api/v1/meta")).json();
+    const flat = meta.types.find((t) => t.code === "flat");
+    const r = await fetch("/api/v1/listings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ basic: { title: "Smoke questions flat", typeId: flat.id } }) });
+    return (await r.json()).id;
+  });
+  await user.goto(`${B}/properties/${id}/edit`);
+  await user.getByRole("navigation", { name: "Steps" }).getByText("Property details", { exact: true }).click();
+  await user.getByText("Colony and building").waitFor();
+  const gated = user.getByRole("radiogroup", { name: "Is the home inside a gated (closed) colony?" });
+  await gated.getByRole("radio", { name: "No" }).click();
+  await gated.getByRole("radio", { name: "Yes" }).click();
+  if ((await gated.getByRole("radio", { name: "Yes" }).getAttribute("aria-checked")) !== "true") throw new Error("answer not changed to Yes");
+  await user.getByText("1 of 7 answered").waitFor();
+  const cctv = user.getByRole("group", { name: "Are there CCTV cameras?" });
+  await cctv.getByRole("checkbox", { name: "Gate" }).click();
+  await cctv.getByRole("checkbox", { name: "Parking" }).click();
+  await cctv.getByRole("checkbox", { name: "None" }).click();
+  if ((await cctv.getByRole("checkbox", { name: "Gate" }).getAttribute("aria-checked")) !== "false") throw new Error("None did not clear the other CCTV answers");
+  await cctv.getByRole("checkbox", { name: "Gate" }).click();
+  await shot(user, "wizard-questions");
+  await user.getByRole("button", { name: /Save draft/ }).click();
+  await user.getByText("Draft saved").waitFor();
+  await user.goto(`${B}/properties/${id}`);
+  await user.getByRole("heading", { name: "Property questions" }).waitFor();
+  await user.getByText("Is the home inside a gated (closed) colony?").waitFor();
+  await user.getByText("Are there CCTV cameras?").waitFor();
+  await shot(user, "property-questions");
+});
 for (const [path, text, name] of [
   ["/properties", "My properties", "MNG-001 My properties opens"],
   ["/account", "Account", "PRF-001 Account page opens"],

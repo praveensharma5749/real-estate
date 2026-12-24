@@ -245,6 +245,11 @@ frames are in `listing-images` too (`listing_videos.path`, `poster_path`).
 
 Listing statuses now include `in_review` and `changes_needed` (CHG-005); `admin_sessions` works like `sessions`.
 
+Property questions (CHG-013, ADR-0012): `property_question_sections`, `property_questions` (text, `is_multiple`),
+`property_question_options` (`is_none` marks "None") and `property_question_categories` are master data;
+`listing_question_answers (listing_id, question_id, option_id)` holds one row per chosen option, with a foreign key
+to `property_question_options (question_id, id)` so an option always belongs to its question.
+
 ## WhatsApp bot (CHG-009, ADR-0010)
 Separate from `users` until a person links them (BR-007); then `wa_contacts.user_id` is set (CHG-011). pg-boss keeps its own tables in the `pgboss` schema.
 

@@ -10,6 +10,7 @@ import { MapPin as MapView } from "./MapPin";
 import { Alert, Badge, Button, ButtonLink, Spinner, StatusBadge, cn, useConfirm, useToast } from "./ui";
 import { api, ApiError, documentUrl, imageUrl, posterUrl, videoUrl } from "@/lib/api";
 import { DuplicateCompare, ReviewNotice, submitWithReview, useReviewConfirm } from "./ReviewDialog";
+import { QuestionAnswers, hasAnswers } from "./PropertyQuestions";
 import { useMeta } from "@/lib/hooks";
 import { useCanEdit, useSession } from "@/lib/session";
 import type { ListingDetail, NeedsReview, Status } from "@/lib/types";
@@ -141,6 +142,12 @@ export function PropertyDetail({ id }: { id: number }) {
             <section className="card p-5 sm:p-6">
               <h2 className="text-lg font-semibold">Amenities</h2>
               <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">{amen.map((a) => <li key={a.id} className="flex items-center gap-2.5 text-sm"><span className="grid size-8 place-items-center rounded-lg bg-brand-50 text-brand-700">{a.icon && <DynamicIcon name={a.icon as IconName} className="size-4" />}</span>{a.name}</li>)}</ul>
+            </section>
+          )}
+          {hasAnswers(meta, d.basic.categoryId, d.answers) && (
+            <section className="card p-5 sm:p-6">
+              <h2 className="text-lg font-semibold">Property questions</h2>
+              <QuestionAnswers meta={meta} categoryId={d.basic.categoryId} answers={d.answers} className="mt-4" />
             </section>
           )}
           {d.location.lat !== undefined && d.location.lng !== undefined && (

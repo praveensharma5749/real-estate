@@ -5,6 +5,7 @@ import { DynamicIcon, type IconName } from "lucide-react/dynamic";
 import { imageUrl } from "@/lib/api";
 import type { ListingImage, ListingVideo, Status } from "@/lib/types";
 import { purposeCode } from "./model";
+import { QuestionAnswers, hasAnswers } from "../PropertyQuestions";
 import type { StepProps } from "./steps";
 
 export function ReviewStep({ meta, d, role, errs, images, video, status, goto }: StepProps & { errs: FieldError[]; images: ListingImage[]; video: ListingVideo | null; status: Status; goto: (k: StepKey) => void }) {
@@ -99,6 +100,13 @@ export function ReviewStep({ meta, d, role, errs, images, video, status, goto }:
           </div>
         ))}
       </div>
+
+      {hasAnswers(meta, d.basic.categoryId, d.answers) && (
+        <div className="rounded-2xl border border-line p-5">
+          <div className="flex items-center justify-between"><h3 className="font-semibold">Property questions</h3><button onClick={() => goto("details")} className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline"><Pencil className="size-3.5" />Edit</button></div>
+          <QuestionAnswers meta={meta} categoryId={d.basic.categoryId} answers={d.answers} className="mt-3" />
+        </div>
+      )}
 
       {amen.length > 0 && (
         <div className="rounded-2xl border border-line p-5">

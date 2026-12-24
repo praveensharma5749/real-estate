@@ -109,6 +109,8 @@ export const ListingInput = z.object({
     ownerMobile: z.string().transform(normaliseMobile).pipe(z.string().regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit mobile number")).optional(),
     ownerAuthorised: z.boolean().optional(),
   }).default({}),
+  // LST-025..027 (CHG-013): optional property questions; which options fit which question is checked on the server against master data
+  answers: z.array(z.object({ questionId: id, optionIds: z.array(id).min(1, "Choose an answer").max(10) })).max(100).default([]),
 });
 export type ListingInput = z.infer<typeof ListingInput>;
 export type DetailKey = keyof ListingInput["details"];
@@ -139,6 +141,7 @@ export function stepOf(path: string): StepKey {
   if (path === "details.furnishingId" || path.startsWith("owner.")) return "basic";
   const top = path.split(".")[0];
   if (top === "amenityIds") return "amenities";
+  if (top === "answers") return "details";
   if (top === "images" || top === "legal") return "media";
   return (["basic", "location", "details", "pricing"].includes(top) ? top : "review") as StepKey;
 }

@@ -48,12 +48,34 @@ export async function prepare(sql: Sql, meta: Meta, raw: ListingInput, role: "se
     return a && (!b.categoryId || a.categoryIds.includes(b.categoryId));
   });
   if (role !== "broker") input.owner = {};                  // LST-012: owner details are for broker listings only
+  input.answers = checkAnswers(meta, input.answers, b.categoryId, bad);
 
   const f = factor(meta, dt.areaUnitId);
   for (const k of AREA_KEYS) { const v = dt[k] as number | undefined; if (v !== undefined && v * f > MAX_SQ_FT) bad(`details.${k}`, "This area is too large"); }
   const all2 = [...errs, ...consistencyErrors(input)];
   if (all2.length) throw new FieldErrors(all2);
   return input;
+}
+
+/**
+ * LST-027 (CHG-013): every answer must fit its question; answers to questions the category does not see are dropped (as LST-005).
+ * Returns the answers to store, options in master-data order.
+ */
+function checkAnswers(meta: Meta, answers: ListingInput["answers"], categoryId: number | undefined, bad: (field: string, message?: string) => void) {
+  const questions = new Map(meta.questionSections.flatMap((s) => s.questions).map((q) => [q.id, q]));
+  const seen = new Set<number>();
+  return answers.flatMap((a, i) => {
+    const field = `answers.${i}`;
+    const q = questions.get(a.questionId);
+    const chosen = q?.options.filter((o) => a.optionIds.includes(o.id)) ?? [];
+    if (!q || chosen.length !== new Set(a.optionIds).size) { bad(field, "Choose a valid answer"); return []; }
+    if (seen.has(q.id)) { bad(field, "Answer each question once"); return []; }
+    seen.add(q.id);
+    if (!q.multiple && chosen.length > 1) { bad(field, "Choose only one answer"); return []; }
+    if (chosen.length > 1 && chosen.some((o) => o.isNone)) { bad(field, "None cannot be combined with other answers"); return []; }
+    if (categoryId === undefined || !q.categoryIds.includes(categoryId)) return [];
+    return [{ questionId: q.id, optionIds: chosen.map((o) => o.id) }];
+  });
 }
 
 export async function save(tx: Tx, meta: Meta, id: number, i: ListingInput) {
@@ -92,6 +114,9 @@ export async function save(tx: Tx, meta: Meta, id: number, i: ListingInput) {
   for (const ch of p.charges) await tx`insert into listing_charges (listing_id, name, amount, frequency_id) values (${id}, ${ch.name}, ${ch.amount}, ${ch.frequencyId})`;
   await tx`delete from listing_amenities where listing_id = ${id}`;
   for (const a of i.amenityIds) await tx`insert into listing_amenities (listing_id, amenity_id) values (${id}, ${a})`;
+  await tx`delete from listing_question_answers where listing_id = ${id}`;
+  const answerRows = i.answers.flatMap((a) => a.optionIds.map((o) => ({ listing_id: id, question_id: a.questionId, option_id: o })));
+  if (answerRows.length) await tx`insert into listing_question_answers ${tx(answerRows)}`;
   await tx`insert into listing_legal (listing_id, ownership_type_id, documentation_status_id, rera_number, property_identifier, remarks)
     values (${id}, ${g.ownershipTypeId ?? null}, ${g.documentationStatusId ?? null}, ${g.reraNumber ?? null}, ${g.propertyIdentifier ?? null}, ${g.remarks ?? null})
     on conflict (listing_id) do update set ownership_type_id = excluded.ownership_type_id, documentation_status_id = excluded.documentation_status_id,
@@ -123,6 +148,9 @@ export async function load(sql: Sql, meta: Meta, id: number): Promise<ListingInp
     where l.id = ${id}`;
   const charges = await sql`select name, amount, frequency_id from listing_charges where listing_id = ${id} order by id`;
   const amen = await sql`select amenity_id from listing_amenities where listing_id = ${id} order by amenity_id`;
+  const answers = await sql`select a.question_id, array_agg(a.option_id order by o.sort_order, o.id) as option_ids
+    from listing_question_answers a join property_questions q on q.id = a.question_id join property_question_options o on o.id = a.option_id
+    where a.listing_id = ${id} group by a.question_id, q.sort_order order by q.sort_order, a.question_id`;
   const f = factor(meta, r.areaUnitId ?? undefined);
   const area = (v: number | null) => (v === null ? null : round4(v / f));
   return {
@@ -142,6 +170,7 @@ export async function load(sql: Sql, meta: Meta, id: number): Promise<ListingInp
     amenityIds: amen.map((a) => a.amenityId),
     legal: dropNulls({ ownershipTypeId: r.ownershipTypeId, documentationStatusId: r.documentationStatusId, reraNumber: r.reraNumber, propertyIdentifier: r.propertyIdentifier, remarks: r.remarks }),
     owner: dropNulls({ ownerName: r.ownerName, ownerMobile: r.ownerMobile, ownerAuthorised: r.ownerAuthorised || null }),
+    answers: answers.map((a) => ({ questionId: a.questionId, optionIds: (a.optionIds as number[]).map(Number) })),
   } as ListingInput;
 }
 
