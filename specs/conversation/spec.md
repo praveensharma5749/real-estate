@@ -49,7 +49,8 @@ A flow is a list of steps. A step has one question, the answers it accepts, and 
 - THEN alerts are off at once and waiting notifications are cancelled; chat replies still work; `start` turns alerts on again
 ## CNV-006 Where each choice leads today
 ### Scenario: rent out, sell, broker
-- THEN the person gets the web app's address to register, and is told the team checks each new account before a property can be added (AUTH-004); the text for brokers says builder accounts are not open yet
+- THEN a person with no account signs up in the chat (CAC-001); where chat sign-up is off they get the web app's address and are told the team checks each new account first (AUTH-004)
+- AND a person whose account is waiting or not approved is told so (CAC-006); an approved one gets a one-time link to add the property on the web
 ### Scenario: find a rental, buy
 - THEN they are told search is not open yet; no promise of a date
 ## CNV-007 My data and delete me
@@ -57,7 +58,7 @@ A flow is a list of steps. A step has one question, the answers it accepts, and 
 - THEN the person sees what we hold: number (last 4 digits), name, language, consents with dates, number of messages
 ### Scenario: delete me
 - WHEN they confirm "Yes, delete"
-- THEN they get one last message and then their contact, messages, answers, consents and notifications are deleted. A web account is not touched, and the message says so
+- THEN they get one last message and then their contact, messages, answers, consents and notifications are deleted. An account with a password is not touched, and the message says so; an account made in chat goes too (CAC-006)
 ### Scenario: no
 - THEN nothing is deleted
 ## CNV-008 Agent
@@ -81,3 +82,4 @@ A flow is a list of steps. A step has one question, the answers it accepts, and 
 - THEN the answer is not kept: it is never written to the messages or the session, and the raw event is emptied as soon as it is handled or given up on
 ## Change log
 - CHG-009 2026-12-23: first version
+- CHG-011 2026-12-23: CNV-006 sign-up in chat; CNV-007 chat accounts are deleted too

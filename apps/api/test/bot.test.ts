@@ -532,7 +532,7 @@ describe("ADR-0010 real job queue", () => {
     const sent: string[] = []; let fails = 1;
     const make = (wake?: Wake) => {
       const q = botQueue(TEST_URL, log, "pgboss_test");
-      const bot = createBot({ sql: b.sql, log, wake: wake ?? q.wake, webBaseUrl: "https://re.test", dailyPeople: 250, mailer: { async send() {} },
+      const bot = createBot({ app: { sql: b.sql, mailer: { async send() {} } } as any, sms: null, log, wake: wake ?? q.wake, webBaseUrl: "https://re.test", dailyPeople: 250,
         client: { async send(_t, m) { if (fails-- > 0) throw new SendError("503", true); sent.push(textOf(m)); return `q-${sent.length}`; } } });
       return { q, bot };
     };

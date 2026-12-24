@@ -238,6 +238,14 @@ export async function adminRoutes(app: FastifyInstance, d: AppDeps) {
     return { status: "changes_needed" };
   });
 
+  /** CAC-006: a WhatsApp notice to the account's owner. The decision stands even if this fails. */
+  async function tell(req: FastifyRequest, userId: number, template: "account_approved" | "account_rejected", reason?: string) {
+    try {
+      const [u] = await sql`select u.full_name, (select max(id) from account_reviews where user_id = u.id) as review from users u where u.id = ${userId}`;
+      await d.notifyUser?.(userId, { template, params: [u.fullName, ...(reason ? [reason.slice(0, 300)] : [])], dedupeKey: `account:${userId}:${u.review}` });
+    } catch (err) { req.log.error({ err }, "WhatsApp notice failed"); }
+  }
+
   // ADM-005 accounts waiting for approval (and the other lists)
   app.get("/admin/accounts", auth, async (req) => {
     const q = z.object({
@@ -275,6 +283,7 @@ export async function adminRoutes(app: FastifyInstance, d: AppDeps) {
     });
     if (done === "missing") return reply.code(404).send({ error: "Account not found" });
     if (done === "already") return reply.code(409).send({ error: "This account is already approved" });
+    await tell(req, id, "account_approved");
     return { approvalStatus: "approved" };
   });
   app.post("/admin/accounts/:id/reject", auth, async (req, reply) => {
@@ -289,6 +298,7 @@ export async function adminRoutes(app: FastifyInstance, d: AppDeps) {
     });
     if (done === "missing") return reply.code(404).send({ error: "Account not found" });
     if (done === "not_pending") return reply.code(409).send({ error: "This account is not waiting for approval" });
+    await tell(req, id, "account_rejected", reason);
     return { approvalStatus: "rejected" };
   });
 

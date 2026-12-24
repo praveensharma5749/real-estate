@@ -1,6 +1,7 @@
 import type { Flows, Step, StepCtx } from "./engine.js";
 import { pick, plain, setLang } from "./engine.js";
 import type { Input, Option } from "./types.js";
+import { accountOf, chatLink, signup } from "./signup.js";
 import { ALERTS_VERSION, NOTICE_VERSION } from "./text.js";
 
 // ---------------------------------------------------------------- consents (CNV-004, CNV-005)
@@ -83,7 +84,12 @@ const alerts: Step = {
 
 const deleteOptions = yesNo((c) => c.t.deleteYes, (c) => c.t.deleteNo);
 const confirmDelete: Step = {
-  ask: (c) => ({ type: "buttons", text: c.t.deleteAsk, buttons: deleteOptions(c) }),
+  async ask(c) {
+    // CAC-006: an account made here has no password, so this is the only place it can be deleted
+    c.answers.all = (await accountOf(c))?.chatOnly ?? false;
+    const [n] = c.answers.all ? await c.sql`select count(*)::int as n from listings where user_id = ${c.contact.userId}` : [];
+    return { type: "buttons", text: n ? c.t.deleteAskAll(n.n) : c.t.deleteAsk, buttons: deleteOptions(c) };
+  },
   read: readYesNo(deleteOptions),
   async next(c) {
     // The contact is deleted once the goodbye message is out (runner.ts).
@@ -95,14 +101,19 @@ const confirmDelete: Step = {
 export const FLOWS: Flows = {
   start: {
     first: "menu", steps: { menu, notice, alerts },
-    finish(c) {
-      if (c.answers.notice === false) return { type: "text", text: c.t.declined };
+    async finish(c) {
+      const say = (text: string) => ({ type: "text" as const, text });
+      if (c.answers.notice === false) return say(c.t.declined);
       const intent = c.answers.menu as Intent;                                       // CNV-006
-      const text = intent === "find_rent" || intent === "buy" ? c.t.searchNotOpen
-        : intent === "lister" ? c.t.listerOnWeb(c.webBaseUrl) : c.t.listOnWeb(c.webBaseUrl);
-      return { type: "text", text };
+      if (intent === "find_rent" || intent === "buy") return say(c.t.searchNotOpen);
+      const a = await accountOf(c);
+      if (a) return say(a.status === "pending" ? c.t.stillWaiting : a.status === "rejected" ? c.t.notApproved(a.reason ?? "-")
+        : c.t.addOnWeb(await chatLink(c, "login", a.id)));
+      if (c.svc.sms) return { go: "signup", answers: { intent } };
+      return say(intent === "lister" ? c.t.listerOnWeb(c.webBaseUrl) : c.t.listOnWeb(c.webBaseUrl));       // CAC-003
     },
   },
+  signup,
   delete: { first: "confirm", steps: { confirm: confirmDelete },
-    finish: (c) => ({ type: "text", text: c.answers.confirm ? c.t.deleted : c.t.kept }) },
+    finish: (c) => ({ type: "text", text: !c.answers.confirm ? c.t.kept : c.answers.all ? c.t.deletedAll : c.t.deleted }) },
 };

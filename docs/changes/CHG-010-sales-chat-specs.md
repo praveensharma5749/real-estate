@@ -32,7 +32,7 @@ Order used: chatbot brief, technical design, then the requirements document.
 | Results on WhatsApp (SBY-04) | All five details on each result | List of names and prices, then a full card for the one chosen | a WhatsApp list row holds 24 + 72 characters |
 | Seller's price range (SON-08) | The AI never reveals it | It is also never sent to the AI | what the AI does not have, it cannot leak |
 ## Decisions needed
-CHG-009 Q1 (accounts for people who join by chat) and Q2 (linking) come first. Then:
+Answered by the user on 2026-12-23: **Q6** owner and broker listing first (PRD D12); **Q7** a "See nearby areas" button (PRD D13).
 - [NEEDS CLARIFICATION] **Q6 Build order.** The brief starts with owner listing; the requirements document's risk section says builder projects, assistant and lead inbox
   first, owner resale and plots next. This repository has seller and broker accounts and listings, but nothing for builders yet.
 - [NEEDS CLARIFICATION] **Q7 Fewer than three matches** (SBY-05, TEN-07): suggest other areas, or stay strict (ADR-0001)? Same as CHG-009 Q4. Suggested: ADR-0001's own option 3,

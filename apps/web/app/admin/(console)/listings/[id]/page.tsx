@@ -21,7 +21,7 @@ interface Dup {
 interface Hist { action: "submitted" | "approved" | "rejected" | "not_duplicate"; actor: "owner" | "system" | "admin"; reasons: string[]; note: string | null; createdAt: string; adminUsername: string | null }
 interface AdminListing {
   id: number; ref: string; status: Status; possibleDuplicate: boolean; publishedAt: string | null; createdAt: string; updatedAt: string;
-  owner: { id: number; fullName: string; role: "seller" | "broker"; email: string; mobile: string; agencyName: string | null; reraAgentNumber: string | null };
+  owner: { id: number; fullName: string; role: "seller" | "broker"; email: string | null; mobile: string; agencyName: string | null; reraAgentNumber: string | null };
   data: ListingInput; place: { localityName: string; cityName: string; stateName: string } | null;
   images: Img[]; video: Vid | null; documents: { id: number; typeName: string; originalName: string }[]; history: Hist[]; duplicates: Dup[];
 }
@@ -194,7 +194,7 @@ export default function AdminListingPage({ params }: { params: Promise<{ id: str
           <div className="card p-5 text-sm">
             <p className="flex items-center gap-2 font-semibold"><UserRound className="size-4 text-brand-600" />{l.owner.role === "broker" ? "Broker" : "Seller"}</p>
             <Link href={`/admin/accounts/${l.owner.id}`} className="mt-2 block font-medium hover:text-brand-700 hover:underline">{l.owner.fullName}</Link>
-            <p className="text-muted">{l.owner.email}</p>
+            <p className="text-muted">{l.owner.email ?? "No email (joined on WhatsApp)"}</p>
             <p className="text-muted">{l.owner.mobile}</p>
             {l.owner.agencyName && <p className="mt-1 text-muted">{l.owner.agencyName}{l.owner.reraAgentNumber ? ` · RERA ${l.owner.reraAgentNumber}` : ""}</p>}
             {l.owner.role === "broker" && d.owner.ownerName && <p className="mt-2 border-t border-line pt-2">Property owner: {d.owner.ownerName}{d.owner.ownerMobile ? ` (${d.owner.ownerMobile})` : ""}</p>}

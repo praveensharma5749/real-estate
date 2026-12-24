@@ -1,8 +1,11 @@
 import type { FastifyBaseLogger } from "fastify";
-import type { Mailer } from "../mailer.js";
+import type { AppDeps } from "../deps.js";
 import type { Sql } from "../db.js";
+import { deleteUser } from "../users.js";
 import { begin, isSecret, plain, setLang, turn, type Flows, type Session, type StepCtx, type Turn } from "./engine.js";
 import { FLOWS, consent, saveConsent } from "./flows.js";
+import { accountOf, chatLink } from "./signup.js";
+import type { SmsSender } from "./sms.js";
 import { costOf, decide, planNotification, type Notification } from "./notify.js";
 import { T } from "./text.js";
 import type { Input, Lang, Reply } from "./types.js";
@@ -11,7 +14,8 @@ import { SendError, readAd, readIdentityChange, readInput, toWhatsApp, type Mess
 /** Tells the background worker to look at something. Losing a call is harmless: `minute()` finds it again (ADR-0010). */
 export interface Wake { contact(id: number, delayMs?: number): Promise<void>; status(eventId: number): Promise<void> }
 export interface BotDeps {
-  sql: Sql; mailer: Mailer; client: WaClient; wake: Wake; log: FastifyBaseLogger;
+  app: AppDeps; client: WaClient; wake: Wake; log: FastifyBaseLogger;
+  sms: SmsSender | null; ourNumber?: string;
   webBaseUrl: string; dailyPeople: number; teamEmail?: string;
   flows?: Flows; now?: () => Date;
 }
@@ -23,6 +27,8 @@ export interface Bot {
   minute(): Promise<void>;
   nightly(): Promise<void>;
   notify(n: Notification): Promise<void>;
+  /** The same, for an account; nothing happens when no chat is linked to it. */
+  notifyUser(userId: number, n: Omit<Notification, "contactId">): Promise<void>;
 }
 
 const SEC = 1000, MIN = 60 * SEC, DAY = 24 * 60 * MIN;
@@ -47,7 +53,8 @@ const describe = (i: Input) => i.type === "text" ? i.text : i.type === "choice" 
 export const maskPhone = (p: string | null) => (p ? `••••••${p.slice(-4)}` : null);
 
 export function createBot(d: BotDeps): Bot {
-  const { sql, log } = d;
+  const { log } = d, { sql, mailer } = d.app;
+  const svc = { log, app: d.app, sms: d.sms, client: d.client, ourNumber: d.ourNumber };
   const flows = d.flows ?? FLOWS;
   const now = d.now ?? (() => new Date());
   /** One contact at a time, for both answering and sending (WAC-007). Does not block the webhook. */
@@ -117,7 +124,7 @@ export function createBot(d: BotDeps): Bot {
     if (!d.teamEmail) return c.t.agentNobody;
     const [last] = await c.sql`select body from wa_messages where contact_id = ${c.contactId} and direction = 'in' order by id desc offset 1 limit 1`;
     const text = `${contact.profileName ?? "Someone"} asked for a person on WhatsApp.\n\nNumber: ${contact.phone ? `+${contact.phone}` : "hidden by the user"}\nLast message: ${last?.body ?? "none"}`;
-    try { await d.mailer.send({ to: d.teamEmail, subject: "WhatsApp: someone asked for a person", text, html: `<pre>${text.replace(/[&<>]/g, (x) => `&#${x.charCodeAt(0)};`)}</pre>` }); }
+    try { await mailer.send({ to: d.teamEmail, subject: "WhatsApp: someone asked for a person", text, html: `<pre>${text.replace(/[&<>]/g, (x) => `&#${x.charCodeAt(0)};`)}</pre>` }); }
     catch (err) { log.error({ err }, "agent request email failed"); return c.t.agentNobody; }
     await c.sql`update wa_contacts set agent_requested_at = ${c.now} where id = ${c.contactId}`;
     return c.t.agentTold;
@@ -145,7 +152,10 @@ export function createBot(d: BotDeps): Bot {
         if (!(await consent(c.sql, c.contactId, "privacy"))?.granted) return begin(flows, "start", c);
         await setAlerts(c, true); return say(c.t.started);
       case "agent": return say(await askTeam(c, contact));
-      case "login": return say(c.t.login(d.webBaseUrl));
+      case "login": {
+        const a = await accountOf(c);
+        return say(a ? c.t.loginLink(await chatLink(c, "login", a.id)) : c.t.noAccount(d.webBaseUrl));
+      }
       case "my data": return say(await myData(c, contact));
       case "delete me": return begin(flows, "delete", c);
       default: return turn(flows, "start", session, input, c);
@@ -180,7 +190,9 @@ export function createBot(d: BotDeps): Bot {
       return finish(isSecret(flows, await loadSession(tx, contactId)));
     }
 
-    const c: StepCtx = { sql: tx, contactId, lang: contact.language, t: T[contact.language as Lang], answers: {}, webBaseUrl: d.webBaseUrl, now: now() };
+    const c: StepCtx = { sql: tx, contactId, lang: contact.language, t: T[contact.language as Lang], answers: {}, webBaseUrl: d.webBaseUrl, now: now(), svc,
+      contact: { phone: contact.phone, profileName: contact.profileName, userId: contact.userId },
+      more: (await tx`select 1 from wa_events where contact_id = ${contactId} and status = 'new' and id > ${e.id} limit 1`).length > 0 };
     setLang(c, contact.language);
     const session = await loadSession(tx, contactId);
     const [row] = await tx`insert into wa_messages (contact_id, direction, wa_message_id, body, status, created_at)
@@ -189,8 +201,7 @@ export function createBot(d: BotDeps): Bot {
     if (!r.secret) await tx`update wa_messages set body = ${describe(input).slice(0, 4096)} where id = ${row.id}`;
 
     // CNV-002: "Sorry" once for a burst (a photo album), not once per message
-    const more = r.repeated && (await tx`select 1 from wa_events where contact_id = ${contactId} and status = 'new' and id > ${e.id} limit 1`).length > 0;
-    if (!more) for (const reply of r.replies) await queueReply(tx, contactId, reply);
+    if (!(r.repeated && c.more)) for (const reply of r.replies) await queueReply(tx, contactId, reply);
     if (r.session) await tx`insert into wa_conversations (contact_id, flow, step, answers)
       values (${contactId}, ${r.session.flow}, ${r.session.step}, ${tx.json(r.session.answers as any)})
       on conflict (contact_id) do update set flow = excluded.flow, step = excluded.step, answers = excluded.answers`;
@@ -234,13 +245,17 @@ export function createBot(d: BotDeps): Bot {
   });
 
   /** CNV-007: after the goodbye is out. Event keys stay (empty) so a resent message is not taken as new. */
-  const erase = (contactId: number) => inTx(async (tx) => {
-    await lock(tx, contactId);
-    const [c] = await tx`select 1 from wa_contacts where id = ${contactId} and erase_requested_at is not null`;
+  async function erase(contactId: number) {
+    const [c] = await sql`select c.user_id, u.password_hash is null as chat_only from wa_contacts c left join users u on u.id = c.user_id
+      where c.id = ${contactId} and c.erase_requested_at is not null`;
     if (!c) return;
-    await tx`update wa_events set payload = null, contact_id = null, status = 'done' where contact_id = ${contactId}`;
-    await tx`delete from wa_contacts where id = ${contactId}`;
-  });
+    if (c.userId && c.chatOnly) await deleteUser(d.app, c.userId);         // CAC-006
+    await inTx(async (tx) => {
+      await lock(tx, contactId);
+      await tx`update wa_events set payload = null, contact_id = null, status = 'done' where contact_id = ${contactId}`;
+      await tx`delete from wa_contacts where id = ${contactId}`;
+    });
+  }
 
   async function handleContact(contactId: number) {
     let again: Date | undefined;
@@ -311,5 +326,9 @@ export function createBot(d: BotDeps): Bot {
     await sql`delete from wa_messages where contact_id in (${old})`;
   }
 
-  return { receive, handleContact, handleStatus, minute, nightly, notify: (n) => planNotification(sql, n) };
+  return { receive, handleContact, handleStatus, minute, nightly, notify: (n) => planNotification(sql, n),
+    async notifyUser(userId, n) {
+      const [c] = await sql`select id from wa_contacts where user_id = ${userId}`;
+      if (c) await planNotification(sql, { ...n, contactId: c.id });
+    } };
 }

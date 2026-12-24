@@ -15,7 +15,7 @@ if (!config.supabaseUrl || !config.supabaseServiceKey) {
 const sql = makeDb(config.databaseUrl);
 const store = await supabaseStore(config.supabaseUrl, config.supabaseServiceKey);
 const mailer = smtpMailer(config);
-const bot = startBot(config, sql, mailer);
+const bot = startBot(config);
 const app = await buildApp({ config, sql, store, mailer, geocoder: nominatimGeocoder(config.geocoderUrl),
   aiChecker: config.gemini.apiKey ? geminiChecker(config.gemini.apiKey, config.gemini.model) : null }, { logger: true, bot: bot?.create });
 await app.listen({ port: config.port, host: "0.0.0.0" });

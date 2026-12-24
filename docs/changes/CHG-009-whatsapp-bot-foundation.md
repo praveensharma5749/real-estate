@@ -19,7 +19,9 @@ with the same numbers.
 Owner listing in chat, search, enquiries, visits; AI understanding of free text (keywords only for now); voice notes and
 photos (politely refused); web chat; `login` link; screens in the admin console for failed items, the block list and costs;
 usage alerts to the team; builders' own numbers.
-## Decisions needed before the next change (owner listing in chat)
+## Decisions
+Q1 and Q4 were answered by the user on 2026-12-23 (PRD D11, D13). Q2 is built as suggested (CAC-004). Q3 and Q5 are open.
+
 - [NEEDS CLARIFICATION] **Q1 Accounts.** `users` requires an email and a password (ADR-0005); someone listing by chat has neither.
   Options: (a) make both optional for people who join by WhatsApp; (b) ask for an email in chat; (c) finish on the web. Whichever is
   chosen, the account waits for the admin like any other (AUTH-004, AUTH-011), so a chat listing can be drafted but not published until then.

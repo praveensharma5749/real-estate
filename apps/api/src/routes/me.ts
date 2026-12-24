@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { ChangeEmail, ChangePassword, DeleteAccount, UpdateProfile } from "@re/shared";
 import type { Deps } from "../deps.js";
 import { SESSION_COOKIE, hashPassword, requireUser, verifyPassword } from "../auth.js";
-import { BUCKET_DOCS, BUCKET_IMAGES } from "../storage.js";
+import { deleteUser } from "../users.js";
 import { NO_CITY, cityExists, publicUser, takenErrors } from "./auth.js";
 
 const WRONG = { errors: [{ field: "currentPassword", message: "Current password is incorrect" }] };
@@ -10,7 +10,7 @@ const WRONG = { errors: [{ field: "currentPassword", message: "Current password 
 export async function meRoutes(app: FastifyInstance, d: Deps) {
   const checkPassword = async (userId: number, pw: string) => {
     const [u] = await d.sql`select password_hash from users where id = ${userId}`;
-    return u && verifyPassword(pw, u.passwordHash);
+    return !!u?.passwordHash && verifyPassword(pw, u.passwordHash);      // chat accounts have no password (CHG-011)
   };
 
   app.get("/me", { preHandler: requireUser }, async (req) => {
@@ -71,11 +71,7 @@ export async function meRoutes(app: FastifyInstance, d: Deps) {
     const b = DeleteAccount.parse(req.body);
     const u = req.user!;
     if (!(await checkPassword(u.id, b.currentPassword))) return reply.code(400).send(WRONG);
-    const imgs = await d.sql`select i.path, i.thumb_path from listing_images i join listings l on l.id = i.listing_id where l.user_id = ${u.id}`;
-    const docs = await d.sql`select x.path from listing_documents x join listings l on l.id = x.listing_id where l.user_id = ${u.id}`;
-    await d.sql`delete from users where id = ${u.id}`;   // cascades to sessions, listings and all their rows
-    await d.store.remove(BUCKET_IMAGES, imgs.flatMap((i) => [i.path, i.thumbPath]));
-    await d.store.remove(BUCKET_DOCS, docs.map((x) => x.path));
+    await deleteUser(d, u.id);
     reply.clearCookie(SESSION_COOKIE, { path: "/" });
     return { ok: true };
   });

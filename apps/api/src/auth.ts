@@ -25,7 +25,7 @@ export async function verifyPassword(pw: string, stored: string): Promise<boolea
 export const DUMMY_HASH = "scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAAA==$" + Buffer.alloc(64).toString("base64");
 
 export interface SessionUser {
-  id: number; role: "seller" | "broker"; fullName: string; email: string; mobile: string; sessionHash: string;
+  id: number; role: "seller" | "broker"; fullName: string; email: string | null; mobile: string; sessionHash: string;
   approvalStatus: "pending" | "approved" | "rejected";   // AUTH-004 (CHG-006)
 }
 

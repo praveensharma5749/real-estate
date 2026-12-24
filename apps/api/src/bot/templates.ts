@@ -46,6 +46,12 @@ export const TEMPLATES = {
   daily_summary: { category: "utility", for: "SVS-07 morning summary", examples: ["23 January", "3", "2", "1"], body: {
     en: "Your summary for {{1}}: new enquiries {{2}}, visits today {{3}}, follow-ups due {{4}}. Reply here for details.",
     hi: "आपका सारांश, {{1}}: नई पूछताछ {{2}}, आज की विज़िट {{3}}, बाकी फ़ॉलो-अप {{4}}। जानकारी के लिए यहाँ लिखें।" } },
+  account_approved: { category: "utility", for: "CAC-006 account approved", examples: ["Priya Sharma"], body: {
+    en: "Good news, {{1}}: your account is approved. Reply here to list your property.",
+    hi: "अच्छी ख़बर, {{1}}: आपका अकाउंट मंज़ूर हो गया है। अपनी प्रॉपर्टी डालने के लिए यहाँ जवाब दें।" } },
+  account_rejected: { category: "utility", for: "CAC-006 account not approved", examples: ["Priya Sharma", "the agency name could not be found"], body: {
+    en: "Hello {{1}}, your account was not approved. Reason: {{2}}. Reply here if you want to talk to our team.",
+    hi: "नमस्ते {{1}}, आपका अकाउंट मंज़ूर नहीं हुआ। कारण: {{2}}। हमारी टीम से बात करने के लिए यहाँ जवाब दें।" } },
   listing_approved: { category: "utility", for: "LST-07 listing approved", examples: [flat], body: {
     en: "Your listing {{1}} was checked and is now live.",
     hi: "आपकी लिस्टिंग {{1}} की जाँच हो गई है और वह अब लाइव है।" } },

@@ -9,6 +9,7 @@ export interface Deps { config: Config; sql: Sql; store: FileStore; mailer: Mail
   /** LST-020: null when no Gemini key is set (every item is then "AI check could not run"). */
   aiChecker: AiChecker | null }
 
+import type { Bot } from "./bot/runner.js";
 import type { Checks } from "./checks.js";
-/** Deps plus the background check runner the app creates (ADR-0009). */
-export type AppDeps = Deps & { checks: Checks };
+/** Deps plus the background check runner the app creates (ADR-0009), and WhatsApp notices when the bot is on. */
+export type AppDeps = Deps & { checks: Checks; notifyUser?: Bot["notifyUser"] };

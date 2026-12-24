@@ -17,11 +17,12 @@ import { ADMIN_COOKIE, adminRoutes, adminSession, ensureAdmin } from "./routes/a
 import { createChecks, type Checks } from "./checks.js";
 import type { AppDeps } from "./deps.js";
 import type { Bot } from "./bot/runner.js";
+import { chatLinkRoutes } from "./routes/chat-links.js";
 import { whatsappRoutes } from "./routes/whatsapp.js";
 
 declare module "fastify" { interface FastifyInstance { checks: Checks } }
 
-export async function buildApp(d: Deps, opts: { logger?: boolean; bot?: (log: FastifyBaseLogger) => Bot } = {}) {
+export async function buildApp(d: Deps, opts: { logger?: boolean; bot?: (log: FastifyBaseLogger, app: AppDeps) => Bot } = {}) {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1_000_000 });
   await app.register(cookie);
   // +1 byte so an over-limit file is seen as truncated and refused with a clear message
@@ -40,6 +41,9 @@ export async function buildApp(d: Deps, opts: { logger?: boolean; bot?: (log: Fa
   });
   const ad: AppDeps = { ...d, checks: createChecks(d, app.log) };
   app.decorate("checks", ad.checks);
+  // CHG-009: the chat bot, when it is set up
+  const wa = d.config.whatsapp, bot = wa && opts.bot ? opts.bot(app.log, ad) : null;
+  if (bot) ad.notifyUser = bot.notifyUser;
   await ensureAdmin(ad);
 
   app.setErrorHandler((err: any, req, reply) => {
@@ -60,9 +64,8 @@ export async function buildApp(d: Deps, opts: { logger?: boolean; bot?: (log: Fa
     await dashboardRoutes(api, ad);
     await geocodeRoutes(api, ad);
     await adminRoutes(api, ad);
+    await chatLinkRoutes(api, ad);
   }, { prefix: "/api/v1" });
-  // CHG-009: the chat bot, when it is set up
-  const wa = d.config.whatsapp, bot = wa && opts.bot ? opts.bot(app.log) : null;
   if (wa && bot) await app.register((scope) => whatsappRoutes(scope, wa, bot));
   return app;
 }

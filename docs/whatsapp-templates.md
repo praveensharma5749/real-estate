@@ -76,6 +76,20 @@ Utility · SVS-07 morning summary
 - Hindi: आपका सारांश, {{1}}: नई पूछताछ {{2}}, आज की विज़िट {{3}}, बाकी फ़ॉलो-अप {{4}}। जानकारी के लिए यहाँ लिखें।
 - Samples: {{1}} = 23 January; {{2}} = 3; {{3}} = 2; {{4}} = 1
 
+## account_approved
+Utility · CAC-006 account approved
+
+- English: Good news, {{1}}: your account is approved. Reply here to list your property.
+- Hindi: अच्छी ख़बर, {{1}}: आपका अकाउंट मंज़ूर हो गया है। अपनी प्रॉपर्टी डालने के लिए यहाँ जवाब दें।
+- Samples: {{1}} = Priya Sharma
+
+## account_rejected
+Utility · CAC-006 account not approved
+
+- English: Hello {{1}}, your account was not approved. Reason: {{2}}. Reply here if you want to talk to our team.
+- Hindi: नमस्ते {{1}}, आपका अकाउंट मंज़ूर नहीं हुआ। कारण: {{2}}। हमारी टीम से बात करने के लिए यहाँ जवाब दें।
+- Samples: {{1}} = Priya Sharma; {{2}} = the agency name could not be found
+
 ## listing_approved
 Utility · LST-07 listing approved
 

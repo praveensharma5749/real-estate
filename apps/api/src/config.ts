@@ -11,12 +11,13 @@ export interface WhatsAppConfig {
   mode: "live" | "local"; verifyToken: string; appSecret: string; accessToken: string; phoneNumberId: string; graphVersion: string;
   dailyPeople: number;           // NTF-005 Meta's limit of different people per 24 hours
   teamEmail?: string;            // CNV-008 who hears about `agent`
+  ourNumber?: string;            // our WhatsApp number, for wa.me links
 }
 /** Live with all four settings, local with none (off in production); some but not all is a mistake worth stopping for. */
 export function whatsappConfig(e: NodeJS.ProcessEnv, production: boolean): WhatsAppConfig | null {
   const need = { verifyToken: "WHATSAPP_VERIFY_TOKEN", appSecret: "WHATSAPP_APP_SECRET", accessToken: "WHATSAPP_ACCESS_TOKEN", phoneNumberId: "WHATSAPP_PHONE_NUMBER_ID" };
   const missing = Object.values(need).filter((k) => !e[k]);
-  const rest = { graphVersion: e.WHATSAPP_GRAPH_VERSION || "v25.0", dailyPeople: setting(e.WHATSAPP_DAILY_PEOPLE, 250), teamEmail: e.BOT_TEAM_EMAIL || undefined };
+  const rest = { graphVersion: e.WHATSAPP_GRAPH_VERSION || "v25.0", dailyPeople: setting(e.WHATSAPP_DAILY_PEOPLE, 250), teamEmail: e.BOT_TEAM_EMAIL || undefined, ourNumber: e.WHATSAPP_NUMBER?.replace(/\D/g, "") || undefined };
   if (!missing.length) return { mode: "live", verifyToken: e[need.verifyToken]!, appSecret: e[need.appSecret]!, accessToken: e[need.accessToken]!, phoneNumberId: e[need.phoneNumberId]!, ...rest };
   if (missing.length < 4) throw new Error(`WhatsApp is only partly set up. Missing: ${missing.join(", ")}`);
   return production ? null : { mode: "local", verifyToken: "local", appSecret: "local", accessToken: "", phoneNumberId: "local", ...rest };

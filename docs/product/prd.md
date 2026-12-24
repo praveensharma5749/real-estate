@@ -119,6 +119,14 @@ No buyer role in Phase 1.
 - NTF-007 A person SHALL get at most one marketing notification a day. Priority: Must
 - NTF-008 Template wording SHALL be kept in one place, in English and Hindi, ready to submit to Meta. Priority: Must
 
+## Accounts made in chat   (prefix CAC, CHG-011)
+- CAC-001 A person SHALL make a Seller or Broker account in WhatsApp with a confirmed mobile number and their name, without email or password; it waits for the admin like any other. Priority: Must
+- CAC-002 The mobile number SHALL be confirmed with a 6-digit code sent by SMS and typed in the chat, with limits on tries and codes. Priority: Must
+- CAC-003 WHERE no SMS service is set up, sign-up in chat SHALL be off in production. Priority: Must
+- CAC-004 A chat SHALL be linked to an existing web account only when that account, signed in on the web, confirms it. Priority: Must
+- CAC-005 `login` SHALL give a linked chat user a one-time link that opens their account on the web. Priority: Must
+- CAC-006 Approval, rejection and deletion of a chat account SHALL work from the chat. Priority: Must
+
 ## Selling and buying by chat   (CHG-010, Proposed; not built)
 Full wording and acceptance scenarios are in the specs named here. All are Priority: Must unless the spec says otherwise.
 - SON-01 to SON-11 Sellers and brokers SHALL list, price, document and change a sale property in WhatsApp: docs/plan/whatsapp-sales/sales-listing-chat.md (also SLG-01, SLG-02, SLG-07, SRO-01, SRO-02).
@@ -155,6 +163,10 @@ AI writing aids; listing limits and freshness pings; Hindi UI.
 - D8 AI check = labels in the file + Gemini; one video per listing, up to 2 minutes and 100 MB.
 - D10 (CHG-007) Duplicates: own same-address listing is blocked until the user compares and confirms; same photos are only checked within one user's listings (refused at upload, CHG-008); both go to the admin as "Possibly duplicate"; only the admin can mark "Not a duplicate"; user and admin can compare. The admin console gets a left sidebar like the seller app, an overview, all listings and all users.
 - D9 (CHG-006) Every new seller and broker account needs admin approval; existing accounts too. Waiting accounts can log in but everything is disabled with a message; rejected accounts see "Your account is not approved".
+
+- D11 (CHG-011) People who join by chat need no email or password: they confirm a mobile number with an SMS code typed in the chat, and wait for admin approval.
+- D12 (CHG-012) Next to build: listing by chat for owners and brokers, sale and rent together; builders later.
+- D13 A search with few matches shows a "See nearby areas" button; other areas are shown only when it is tapped (ADR-0001, option 3).
 
 ## Assumptions / Open questions
 - A1 [ASSUMPTION] Locality lists for each seeded city are starter lists (about 15–25 well-known localities per city), to be checked and extended.
