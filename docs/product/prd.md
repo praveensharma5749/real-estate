@@ -119,6 +119,15 @@ No buyer role in Phase 1.
 - NTF-007 A person SHALL get at most one marketing notification a day. Priority: Must
 - NTF-008 Template wording SHALL be kept in one place, in English and Hindi, ready to submit to Meta. Priority: Must
 
+## Selling and buying by chat   (CHG-010, Proposed; not built)
+Full wording and acceptance scenarios are in the specs named here. All are Priority: Must unless the spec says otherwise.
+- SON-01 to SON-11 Sellers and brokers SHALL list, price, document and change a sale property in WhatsApp: docs/plan/whatsapp-sales/sales-listing-chat.md (also SLG-01, SLG-02, SLG-07, SRO-01, SRO-02).
+- SBL-01 to SBL-10 Builders SHALL load projects, units, prices and offers, and change unit status by message: docs/plan/whatsapp-sales/builder-inventory-chat.md (also SLG-03).
+- SBY-01 to SBY-10 Buyers SHALL search in their own words and get up to five live matches with full cost and legal status: docs/plan/whatsapp-sales/buyer-search-chat.md (SBY-06 is web only).
+- SAI-01 to SAI-16 An assistant SHALL answer buyers at any hour from stored facts only, clearly labelled as AI: docs/plan/whatsapp-sales/sales-assistant.md (also SPR-01, SPR-05, STR-04, STR-06, STR-07, SLG-05, SLN-02, SLN-03).
+- SLD-01 to SLD-10 Every enquiry SHALL have exactly one owner, and the buyer's number SHALL stay hidden until they share it: docs/plan/whatsapp-sales/leads.md (also SCB-05, SDB-03, SGR-01).
+- SVS-01 to SVS-07 Buyers SHALL book visits by chat, with reminders and feedback: docs/plan/whatsapp-sales/site-visits.md (also SGR-04).
+
 ## Business rules
 - BR-001 Listings go live without approval unless flagged (LST-020, LST-021, LST-022); flagged listings need admin approval (changed by CHG-005; was: no admin approval).
 - BR-002 Master data (categories, types, which fields each type uses, purposes, amenities, statuses, units, facings, ownership types, document types, countries, states, cities, localities) lives in database tables, seeded by migrations; the web app reads it through the API, never hard-codes it.
@@ -184,3 +193,7 @@ AI writing aids; listing limits and freshness pings; Hindi UI.
 - B6 [NEEDS CLARIFICATION] The chat privacy notice is a plain-language draft; it needs a legal check, and the web app has no privacy page to link to yet (CHG-009).
 - B4 [ASSUMPTION] The Hindi bot and template wording is a first draft and needs a native review before launch (CHG-009).
 - B5 [ASSUMPTION] The free 1,000 service messages are counted per calendar month in India time (CHG-009); Meta's bill is the final word.
+- B7 [ASSUMPTION] "sold" can be undone for 10 minutes (CHG-010).
+- B8 [ASSUMPTION] After a seller steps into a chat, the assistant stays silent until handed back or 12 hours without a seller reply (CHG-010).
+- B9 [ASSUMPTION] A builder's selling points need admin approval before the assistant uses them (CHG-010).
+- B10 [ASSUMPTION] No morning summary is sent when there is nothing new (CHG-010).
