@@ -1,4 +1,4 @@
-import Fastify from "fastify";
+import Fastify, { type FastifyBaseLogger } from "fastify";
 import cookie from "@fastify/cookie";
 import multipart from "@fastify/multipart";
 import { MAX_FILE_BYTES } from "@re/shared";
@@ -16,10 +16,12 @@ import { geocodeRoutes } from "./routes/geocode.js";
 import { ADMIN_COOKIE, adminRoutes, adminSession, ensureAdmin } from "./routes/admin.js";
 import { createChecks, type Checks } from "./checks.js";
 import type { AppDeps } from "./deps.js";
+import type { Bot } from "./bot/runner.js";
+import { whatsappRoutes } from "./routes/whatsapp.js";
 
 declare module "fastify" { interface FastifyInstance { checks: Checks } }
 
-export async function buildApp(d: Deps, opts: { logger?: boolean } = {}) {
+export async function buildApp(d: Deps, opts: { logger?: boolean; bot?: (log: FastifyBaseLogger) => Bot } = {}) {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1_000_000 });
   await app.register(cookie);
   // +1 byte so an over-limit file is seen as truncated and refused with a clear message
@@ -59,5 +61,8 @@ export async function buildApp(d: Deps, opts: { logger?: boolean } = {}) {
     await geocodeRoutes(api, ad);
     await adminRoutes(api, ad);
   }, { prefix: "/api/v1" });
+  // CHG-009: the chat bot, when it is set up
+  const wa = d.config.whatsapp, bot = wa && opts.bot ? opts.bot(app.log) : null;
+  if (wa && bot) await app.register((scope) => whatsappRoutes(scope, wa, bot));
   return app;
 }

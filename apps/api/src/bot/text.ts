@@ -1,0 +1,83 @@
+import type { Lang } from "./types.js";
+
+/** Everything the bot says. Hindi is a first draft and needs a native review before launch (B4). */
+export const NOTICE_VERSION = "2026-12";
+export const ALERTS_VERSION = "2026-12";
+
+const en = {
+  welcome: "Welcome to Real Estate IQ. What would you like to do?",
+  menuButton: "Choose",
+  rentOut: "Rent out", rentOutInfo: "I have a home or shop to let",
+  findRent: "Find a rental", findRentInfo: "I am looking for a place to rent",
+  sell: "Sell", sellInfo: "I want to sell my property",
+  buy: "Buy", buyInfo: "I am looking for a property to buy",
+  lister: "I'm a broker or builder", listerInfo: "I list properties for others or my own projects",
+  switchLang: "हिन्दी", switchLangInfo: "हिन्दी में बात करें",
+  sorry: "Sorry, I didn't get that.",
+  notice: `Before we start: we keep your WhatsApp number, name and this chat so we can help you with property. We don't sell your details. Type "my data" to see what we hold or "delete me" to erase it.\n\nDo you agree, and are you 18 or older?`,
+  agree: "Agree, I'm 18+", noThanks: "No thanks",
+  declined: "No problem, we have not kept your answers. Type menu if you change your mind.",
+  alerts: "May we message you here about your listings, visits and searches? You can type stop at any time.",
+  yes: "Yes", no: "No",
+  listOnWeb: (web: string) => `To list your property, register on our website: ${web}/register\n\nOur team checks each new account first; after that you can add your property. Listing here in chat is coming later. Type menu to go back.`,
+  listerOnWeb: (web: string) => `Brokers can register on our website: ${web}/register\n\nOur team checks each new account first; after that you can add properties. Builder accounts are not open yet. Type menu to go back.`,
+  searchNotOpen: "Property search is not open yet, so I can't show you homes today. Type menu to go back.",
+  help: "I can help you with property on Real Estate IQ.\n\nmenu – start again\nstop – no more updates from us\nstart – updates on again\nagent – ask for a person\nmy data – see what we hold about you\ndelete me – erase your chat data\n\nOr just send your answer to carry on.",
+  stopped: "Done. We won't send you updates. You can still chat with me here. Type start to turn updates on again.",
+  started: "Updates are on. Type stop at any time to turn them off.",
+  login: (web: string) => `Login from chat is not ready yet. Please sign in with your password here: ${web}/login`,
+  agentTold: "I've told our team. They will contact you on this WhatsApp number.",
+  agentAlready: "Our team already has your request.",
+  agentNobody: "I can't reach anyone from our team right now. Please try again later, or type menu to carry on with me.",
+  myData: (d: { phone: string; name: string; language: string; consents: string; messages: number }) =>
+    `What we hold about you in this chat:\n\nNumber: ${d.phone}\nName: ${d.name}\nLanguage: ${d.language}\nMessages: ${d.messages}\nYour choices:\n${d.consents}\n\nType delete me to erase it.`,
+  none: "none", english: "English", hindi: "Hindi",
+  consentName: { privacy: "Privacy notice", age_18_plus: "18 or older", alerts: "Updates" } as Record<string, string>,
+  deleteAsk: "Delete this chat, your answers and your choices from our system? This can't be undone. An account on our website is separate and stays; you can delete it there.",
+  deleteYes: "Yes, delete", deleteNo: "No, keep it",
+  deleted: "Done. Your chat data is being erased now. An account on our website, if you have one, is not changed. Goodbye.",
+  kept: "Nothing was deleted. Type menu to carry on.",
+  slowDown: "That's a lot of messages at once. Please wait a minute and try again.",
+  broke: "Something went wrong on our side. Please send that again.",
+  stopButton: "Stop updates",
+};
+export type Texts = typeof en;
+
+const hi: Texts = {
+  welcome: "Real Estate IQ में आपका स्वागत है। आप क्या करना चाहते हैं?",
+  menuButton: "चुनें",
+  rentOut: "किराये पर देना है", rentOutInfo: "मेरे पास किराये के लिए घर या दुकान है",
+  findRent: "किराये पर चाहिए", findRentInfo: "मुझे किराये की जगह चाहिए",
+  sell: "बेचना है", sellInfo: "मुझे अपनी प्रॉपर्टी बेचनी है",
+  buy: "खरीदना है", buyInfo: "मुझे प्रॉपर्टी खरीदनी है",
+  lister: "ब्रोकर या बिल्डर हूँ", listerInfo: "दूसरों की या अपने प्रोजेक्ट की प्रॉपर्टी डालनी है",
+  switchLang: "English", switchLangInfo: "Chat in English",
+  sorry: "माफ़ कीजिए, मैं समझ नहीं पाया।",
+  notice: `शुरू करने से पहले: प्रॉपर्टी में आपकी मदद के लिए हम आपका WhatsApp नंबर, नाम और यह चैट रखते हैं। हम आपकी जानकारी नहीं बेचते। हमारे पास क्या है, यह देखने के लिए "मेरा डेटा" लिखें, मिटाने के लिए "मेरा डेटा हटाओ" लिखें।\n\nक्या आप सहमत हैं, और आपकी उम्र 18 साल या ज़्यादा है?`,
+  agree: "सहमत, 18+ हूँ", noThanks: "नहीं",
+  declined: "कोई बात नहीं, हमने आपके जवाब नहीं रखे। मन बदले तो मेनू लिखें।",
+  alerts: "क्या हम आपकी लिस्टिंग, विज़िट और खोज के बारे में यहाँ संदेश भेज सकते हैं? आप कभी भी बंद लिख सकते हैं।",
+  yes: "हाँ", no: "नहीं",
+  listOnWeb: (web) => `अपनी प्रॉपर्टी डालने के लिए हमारी वेबसाइट पर रजिस्टर करें: ${web}/register\n\nहमारी टीम पहले हर नए अकाउंट की जाँच करती है; उसके बाद आप प्रॉपर्टी डाल सकते हैं। चैट में लिस्टिंग बाद में आएगी। वापस जाने के लिए मेनू लिखें।`,
+  listerOnWeb: (web) => `ब्रोकर हमारी वेबसाइट पर रजिस्टर करें: ${web}/register\n\nहमारी टीम पहले हर नए अकाउंट की जाँच करती है; उसके बाद आप प्रॉपर्टी डाल सकते हैं। बिल्डर अकाउंट अभी शुरू नहीं हुए हैं। वापस जाने के लिए मेनू लिखें।`,
+  searchNotOpen: "प्रॉपर्टी की खोज अभी शुरू नहीं हुई है, इसलिए आज मैं घर नहीं दिखा सकता। वापस जाने के लिए मेनू लिखें।",
+  help: "मैं Real Estate IQ पर प्रॉपर्टी में आपकी मदद करता हूँ।\n\nमेनू – फिर से शुरू करें\nबंद – हमारे अपडेट बंद करें\nशुरू – अपडेट फिर चालू करें\nएजेंट – किसी व्यक्ति से बात करें\nमेरा डेटा – हमारे पास आपकी क्या जानकारी है\nमेरा डेटा हटाओ – चैट का डेटा मिटाएँ\n\nया आगे बढ़ने के लिए अपना जवाब भेजें।",
+  stopped: "हो गया। हम आपको अपडेट नहीं भेजेंगे। आप यहाँ चैट कर सकते हैं। अपडेट फिर चालू करने के लिए शुरू लिखें।",
+  started: "अपडेट चालू हैं। बंद करने के लिए कभी भी बंद लिखें।",
+  login: (web) => `चैट से लॉगिन अभी तैयार नहीं है। कृपया यहाँ पासवर्ड से साइन इन करें: ${web}/login`,
+  agentTold: "मैंने हमारी टीम को बता दिया है। वे इसी WhatsApp नंबर पर आपसे संपर्क करेंगे।",
+  agentAlready: "आपका अनुरोध हमारी टीम के पास पहले से है।",
+  agentNobody: "अभी मैं टीम में किसी तक नहीं पहुँच पा रहा। कृपया बाद में कोशिश करें, या आगे बढ़ने के लिए मेनू लिखें।",
+  myData: (d) => `इस चैट में आपके बारे में हमारे पास यह है:\n\nनंबर: ${d.phone}\nनाम: ${d.name}\nभाषा: ${d.language}\nसंदेश: ${d.messages}\nआपके चुनाव:\n${d.consents}\n\nमिटाने के लिए मेरा डेटा हटाओ लिखें।`,
+  none: "कुछ नहीं", english: "अंग्रेज़ी", hindi: "हिन्दी",
+  consentName: { privacy: "प्राइवेसी नोटिस", age_18_plus: "18 साल या ज़्यादा", alerts: "अपडेट" },
+  deleteAsk: "क्या यह चैट, आपके जवाब और आपके चुनाव हमारे सिस्टम से मिटा दें? यह वापस नहीं हो सकता। हमारी वेबसाइट का अकाउंट अलग है और बना रहेगा; उसे वहीं से हटा सकते हैं।",
+  deleteYes: "हाँ, मिटाएँ", deleteNo: "नहीं, रहने दें",
+  deleted: "हो गया। आपकी चैट का डेटा अब मिटाया जा रहा है। हमारी वेबसाइट पर आपका अकाउंट है तो वह नहीं बदला। नमस्ते।",
+  kept: "कुछ नहीं मिटाया गया। आगे बढ़ने के लिए मेनू लिखें।",
+  slowDown: "एक साथ बहुत सारे संदेश आ गए। कृपया एक मिनट रुककर फिर कोशिश करें।",
+  broke: "हमारी तरफ़ से कुछ गड़बड़ हो गई। कृपया वह फिर से भेजें।",
+  stopButton: "अपडेट बंद करें",
+};
+
+export const T: Record<Lang, Texts> = { en, hi };

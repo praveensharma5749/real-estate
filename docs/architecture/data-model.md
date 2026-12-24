@@ -244,3 +244,24 @@ Photos and documents are not in the database. They are in private storage bucket
 frames are in `listing-images` too (`listing_videos.path`, `poster_path`).
 
 Listing statuses now include `in_review` and `changes_needed` (CHG-005); `admin_sessions` works like `sessions`.
+
+## WhatsApp bot (CHG-009, ADR-0010)
+Separate from `users` until a person links them (BR-007). pg-boss keeps its own tables in the `pgboss` schema.
+
+```mermaid
+erDiagram
+  wa_contacts ||--o| wa_conversations : "current step"
+  wa_contacts ||--o{ wa_events : "raw events, 7 days"
+  wa_contacts ||--o{ wa_messages : "in and out, with cost"
+  wa_contacts ||--o{ wa_consents : "log, newest row wins"
+  wa_contacts ||--o{ wa_notifications : "planned by us"
+  wa_messages |o--o{ wa_notifications : "message_id"
+  wa_contacts {
+    bigint id PK
+    text wa_user_id UK "Meta's user ID, may be missing"
+    text phone UK "with country code, may be missing"
+    timestamptz last_inbound_at "24-hour window"
+  }
+```
+`wa_templates` (Meta's approval status) and `wa_rates` (price per category from a date) stand alone.
+
