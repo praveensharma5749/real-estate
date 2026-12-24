@@ -20,9 +20,10 @@ function show(m: any) {
   options.forEach((o, n) => console.log(`  ${n + 1}. ${o.title}${o.description ? ` (${o.description})` : ""}`));
 }
 async function send(text: string) {
-  const o = options[Number(text) - 1];
+  const o = options[Number(text) - 1], pinAt = /^pin ([\d.]+)[, ]+([\d.]+)$/.exec(text);
   const message = { id: `chat-${randomUUID()}`, from: phone, from_user_id: `IN.${phone}`, timestamp: String(Math.floor(Date.now() / 1000)),
-    ...(o ? { type: "interactive", interactive: { type: "list_reply", list_reply: o } } : { type: "text", text: { body: text } }) };
+    ...(o ? { type: "interactive", interactive: { type: "list_reply", list_reply: o } } : /^photos?( \d+)?$/.test(text) ? { type: "image", image: { id: "local", mime_type: "image/jpeg" } }
+      : pinAt ? { type: "location", location: { latitude: Number(pinAt[1]), longitude: Number(pinAt[2]) } } : { type: "text", text: { body: text } }) };
   const body = JSON.stringify({ object: "whatsapp_business_account", entry: [{ id: "0", changes: [{ field: "messages", value: {
     messaging_product: "whatsapp", metadata: { phone_number_id: wa!.phoneNumberId },
     contacts: [{ profile: { name: "Local tester" }, wa_id: phone, user_id: `IN.${phone}` }], messages: [message] } }] }] });
@@ -41,7 +42,7 @@ async function send(text: string) {
   }
 }
 const rl = createInterface({ input: process.stdin, output: process.stdout });
-console.log("Type a message, or an option's number. Ctrl+C to leave.");
+console.log("Type a message, or an option's number. \"photo\" sends a made-up picture, \"pin 26.91 75.74\" a location. SMS codes are in the API's log. Ctrl+C to leave.");
 rl.setPrompt("\nYou: "); rl.prompt();
 for await (const line of rl) {
   if (line.trim()) await send(line.trim()).catch((e) => console.error(String(e.cause?.code ?? e.message), "— is the API running? (pnpm dev:api)"));

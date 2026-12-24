@@ -58,6 +58,12 @@ export const TEMPLATES = {
   listing_changes_needed: { category: "utility", for: "LST-07 listing sent back", examples: [flat, "photo 3 looks AI-generated"], body: {
     en: "Your listing {{1}} needs a change before it can go live: {{2}}. Reply here for help.",
     hi: "आपकी लिस्टिंग {{1}} में लाइव होने से पहले बदलाव चाहिए: {{2}}। मदद के लिए यहाँ लिखें।" } },
+  owner_agreed: { category: "utility", for: "BRK-03, SON-09 the property owner agreed", examples: ["PR-100001"], body: {
+    en: "The property owner has agreed to your listing {{1}}. Type my listings to publish it.",
+    hi: "प्रॉपर्टी के मालिक ने आपकी लिस्टिंग {{1}} के लिए हाँ कह दी है। पब्लिश करने के लिए मेरी लिस्टिंग लिखें।" } },
+  owner_refused: { category: "utility", for: "BRK-03, SON-09 the property owner said no", examples: ["PR-100001"], body: {
+    en: "The property owner did not agree to your listing {{1}}, so it will not go live. Type my listings to see it.",
+    hi: "प्रॉपर्टी के मालिक ने आपकी लिस्टिंग {{1}} के लिए मना किया है, इसलिए वह लाइव नहीं होगी। देखने के लिए मेरी लिस्टिंग लिखें।" } },
   question_for_lister: { category: "utility", for: "AI-03, OWN-15 question passed to the lister (missing from the brief's list)", examples: [flat, "Is there a power backup?"], body: {
     en: "Someone asked about {{1}}: \"{{2}}\" Reply here and we will pass on your answer.",
     hi: "किसी ने {{1}} के बारे में पूछा है: \"{{2}}\" यहाँ जवाब दें, हम उन तक पहुँचा देंगे।" } },

@@ -3,6 +3,8 @@
 Status: Proposed (2026-12-23). The user supplied the sales requirements (Model 2) on 2026-12-23. **Specs only; no code.**
 Turns the sales requirements that run in WhatsApp into six specs. Requirement IDs are the source document's own (SON-01 style), so they can be
 traced; they do not clash with this repository's IDs.
+The files are in docs/plan/whatsapp-sales/, not in specs/, because specs/ holds what each part does now and `pnpm test:coverage` expects a test for every ID there.
+Each moves to specs/ in the change that builds it.
 ## Spec changes   IDs added
 | Spec | IDs |
 |---|---|

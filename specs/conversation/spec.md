@@ -24,9 +24,9 @@ A flow is a list of steps. A step has one question, the answers it accepts, and 
 - THEN "Sorry" is sent once, not once per photo
 ## CNV-003 Commands at every step
 ### Scenario: normal case
-- THEN `menu`, `help`, `stop`, `start`, `agent`, `login`, `my data` and `delete me` work at every step, in any letter case, and in Hindi (मेनू, मदद, बंद, शुरू, एजेंट, लॉगिन, मेरा डेटा, मेरा डेटा हटाओ)
+- THEN `menu`, `help`, `stop`, `start`, `agent`, `login`, `my listings`, `my data` and `delete me` work at every step, in any letter case, and in Hindi (मेनू, मदद, बंद, शुरू, एजेंट, लॉगिन, मेरी लिस्टिंग, मेरा डेटा, मेरा डेटा हटाओ)
 ### Scenario: the current question
-- THEN `menu` starts again and `delete me` asks its own question; every other command leaves the current question open
+- THEN `menu` starts again, and `delete me` and `my listings` ask their own question; every other command leaves the current question open
 ### Scenario: inside a sentence
 - WHEN a sentence only contains such a word ("please help me sell")
 - THEN it is not a command
@@ -50,7 +50,7 @@ A flow is a list of steps. A step has one question, the answers it accepts, and 
 ## CNV-006 Where each choice leads today
 ### Scenario: rent out, sell, broker
 - THEN a person with no account signs up in the chat (CAC-001); where chat sign-up is off they get the web app's address and are told the team checks each new account first (AUTH-004)
-- AND a person whose account is waiting or not approved is told so (CAC-006); an approved one gets a one-time link to add the property on the web
+- AND a person whose account is waiting or not approved is told so (CAC-006); an approved one starts the listing in chat (CLS-001)
 ### Scenario: find a rental, buy
 - THEN they are told search is not open yet; no promise of a date
 ## CNV-007 My data and delete me
@@ -72,7 +72,7 @@ A flow is a list of steps. A step has one question, the answers it accepts, and 
 - WHEN the first message is in Devanagari, or the person picks हिन्दी
 - THEN the bot speaks Hindi; the choice is remembered. Other languages come later
 ### Scenario: too many messages
-- WHEN one person sends more than 30 messages in a minute [ASSUMPTION B2]
+- WHEN one person sends more than 30 messages, or 60 photos, in a minute [ASSUMPTION B2]
 - THEN they get one "please slow down" and further messages in that minute are ignored
 ### Scenario: blocked
 - WHEN the contact is on the block list
@@ -82,4 +82,5 @@ A flow is a list of steps. A step has one question, the answers it accepts, and 
 - THEN the answer is not kept: it is never written to the messages or the session, and the raw event is emptied as soon as it is handled or given up on
 ## Change log
 - CHG-009 2026-12-23: first version
+- CHG-012 2026-12-23: CNV-003 my listings; CNV-006 listing in chat; CNV-009 photo limit
 - CHG-011 2026-12-23: CNV-006 sign-up in chat; CNV-007 chat accounts are deleted too

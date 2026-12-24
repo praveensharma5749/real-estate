@@ -13,8 +13,8 @@ Unchanged: every Phase 1 web requirement. No existing table, route or screen cha
 ## Needs an ADR first
 Yes: `docs/architecture/adr/0010-whatsapp-bot-foundation.md` (Proposed).
 ## Numbering
-First written as CHG-006 with migration 20261223000007. Renumbered on 2026-12-23 because CHG-006 (account approval) reached main first
-with the same numbers.
+First written as CHG-006 to CHG-010 on 2026-12-23. Renumbered to CHG-009 to CHG-012 on 2026-12-24, with date-and-time migrations, because main had taken those
+numbers (Team rules in CLAUDE.md). ADR-0010 and ADR-0011 kept their numbers.
 ## Out of scope (next changes)
 Owner listing in chat, search, enquiries, visits; AI understanding of free text (keywords only for now); voice notes and
 photos (politely refused); web chat; `login` link; screens in the admin console for failed items, the block list and costs;
@@ -29,7 +29,7 @@ Q1 and Q4 were answered by the user on 2026-12-23 (PRD D11, D13). Q2 is built as
   matching on the number alone would let whoever really owns that number into the account. Suggested: link only after the person
   is signed in on the web and confirms from there. The `login` command waits for this.
 - [NEEDS CLARIFICATION] **Q3 Requirement IDs clash.** The brief's LST-01–09 (similar listings, approvals, neighbourhood score) are different
-  from this repository's LST-001–021. Suggested: rename the brief's group to CHK before its specs are written.
+  from this repository's LST-001–024. Suggested: rename the brief's group to CHK before its specs are written.
 - [NEEDS CLARIFICATION] **Q4 Empty searches.** ADR-0001 says strict locality; the brief's TEN-07 says always suggest other areas.
 - [NEEDS CLARIFICATION] **Q5 Who answers `agent`?** For now an email goes to BOT_TEAM_EMAIL. The named grievance contact is also open.
 ## Tasks

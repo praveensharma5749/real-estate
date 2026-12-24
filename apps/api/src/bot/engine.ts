@@ -1,6 +1,7 @@
 import type { FastifyBaseLogger } from "fastify";
 import type { AppDeps } from "../deps.js";
 import type { Sql } from "../db.js";
+import type { Meta } from "../meta.js";
 import type { SmsSender } from "./sms.js";
 import { T, type Texts } from "./text.js";
 import type { Input, Lang, Reply } from "./types.js";
@@ -19,6 +20,8 @@ export interface StepCtx {
   webBaseUrl: string;
   now: Date;
   svc: Services;
+  /** Master data, read once per message. */
+  meta?: Meta;
   /** More messages from this person are waiting, so a reply to this one may be left out. */
   more: boolean;
   /** Said before the next question, e.g. "Code sent." */
@@ -43,6 +46,8 @@ export interface Flow {
   finish(c: StepCtx): Reply | Go | Promise<Reply | Go>;
   /** Checked before every step; a reply here ends the flow (e.g. the account is not approved). */
   guard?(c: StepCtx): Promise<Reply | null>;
+  /** Undoes the answer of a step (CLS-002). A flow with this keeps the order of its answers in `answers.past`. */
+  undo?(c: StepCtx, step: string): Promise<void>;
 }
 export type Flows = Record<string, Flow>;
 
@@ -60,11 +65,13 @@ export const isSecret = (flows: Flows, s: Session | null) => !!(s && flows[s.flo
 /** A session saved by an older version may name a step that no longer exists: start again rather than get stuck. */
 const known = (flows: Flows, s: Session | null) => (s && flows[s.flow]?.steps[s.step] ? s : null);
 
-async function question(flow: Flow, step: string, c: StepCtx): Promise<Reply> {
+async function question(flow: Flow, step: string, c: StepCtx): Promise<Reply[]> {
   const q = await flow.steps[step].ask(c);
   const note = c.note;
   c.note = undefined;
-  return note ? { ...q, text: `${note}\n\n${q.text}` } : q;
+  if (!note) return [q];
+  const both = `${note}\n\n${q.text}`;
+  return both.length <= 1024 ? [{ ...q, text: both }] : [text(note), q];       // WhatsApp's limit with buttons
 }
 
 export async function begin(flows: Flows, name: string, c: StepCtx, answers: Record<string, unknown> = {}): Promise<Turn> {
@@ -73,7 +80,7 @@ export async function begin(flows: Flows, name: string, c: StepCtx, answers: Rec
   const stop = await flow.guard?.(c);
   if (stop) return { replies: [stop], session: null };
   const step = typeof flow.first === "string" ? flow.first : await flow.first(c);
-  return { replies: [await question(flow, step, c)], session: { flow: name, step, answers: c.answers } };
+  return { replies: await question(flow, step, c), session: { flow: name, step, answers: c.answers } };
 }
 
 /** One message in, replies and the new session out. `home` is the flow used when nothing is in progress. */
@@ -90,15 +97,30 @@ export async function turn(flows: Flows, home: string, saved: Session | null, in
   if (answer === undefined || answer instanceof Again) {
     // CNV-001: "Hi" is not a wrong answer, so a first message gets the plain question.
     if (!fresh) c.note = answer instanceof Again ? answer.text : c.t.sorry;
-    return { replies: [await question(flow, s.step, c)], session: { ...s, answers: c.answers }, repeated: !fresh, secret: fresh ? undefined : secret };
+    return { replies: await question(flow, s.step, c), session: { ...s, answers: c.answers }, repeated: !fresh, secret: fresh ? undefined : secret };
   }
   c.answers[s.step] = answer;
+  if (flow.undo) c.answers.past = [...(c.answers.past ?? []), s.step].slice(-50);
   const next = await step.next(c);
   if (secret) delete c.answers[s.step];
-  if (next !== null) return { replies: [await question(flow, next, c)], session: { flow: s.flow, step: next, answers: c.answers }, secret };
+  if (next !== null) return { replies: await question(flow, next, c), session: { flow: s.flow, step: next, answers: c.answers }, secret };
   const end = await flow.finish(c);
   if ("go" in end) return { ...(await begin(flows, end.go, c, end.answers)), secret };
   return { replies: [end], session: null, secret };
+}
+
+/** `back`: undoes the last answer and asks that question again. Null when this flow cannot. */
+export async function back(flows: Flows, s: Session | null, c: StepCtx): Promise<Turn | null> {
+  const flow = s && flows[s.flow];
+  if (!s || !flow?.undo || !flow.steps[s.step]) return null;
+  c.answers = { ...s.answers };
+  const stop = await flow.guard?.(c);
+  if (stop) return { replies: [stop], session: null };
+  const past = [...(c.answers.past ?? [])] as string[], step = past.pop();
+  if (!step) { c.note = c.t.noBack; return { replies: await question(flow, s.step, c), session: s }; }
+  c.answers.past = past;
+  await flow.undo(c, step);
+  return { replies: await question(flow, step, c), session: { flow: s.flow, step, answers: c.answers } };
 }
 
 /** The chosen option's id: tapped, typed as its title, or typed as its number. */

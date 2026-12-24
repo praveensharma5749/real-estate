@@ -246,7 +246,7 @@ frames are in `listing-images` too (`listing_videos.path`, `poster_path`).
 Listing statuses now include `in_review` and `changes_needed` (CHG-005); `admin_sessions` works like `sessions`.
 
 ## WhatsApp bot (CHG-009, ADR-0010)
-Separate from `users` until a person links them (BR-007). pg-boss keeps its own tables in the `pgboss` schema.
+Separate from `users` until a person links them (BR-007); then `wa_contacts.user_id` is set (CHG-011). pg-boss keeps its own tables in the `pgboss` schema.
 
 ```mermaid
 erDiagram
@@ -264,4 +264,5 @@ erDiagram
   }
 ```
 `wa_templates` (Meta's approval status) and `wa_rates` (price per category from a date) stand alone.
-
+`chat_codes` (SMS codes, hashed) and `chat_links` (one-time web links, hashed) belong to a contact (CHG-011). `chat_drafts` (questions skipped in chat) and
+`owner_confirmations` (the property owner's answer to a broker) belong to a listing (CHG-012). Chat accounts have no `email` or `password_hash`.

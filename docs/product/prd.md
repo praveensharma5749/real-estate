@@ -127,6 +127,18 @@ No buyer role in Phase 1.
 - CAC-005 `login` SHALL give a linked chat user a one-time link that opens their account on the web. Priority: Must
 - CAC-006 Approval, rejection and deletion of a chat account SHALL work from the chat. Priority: Must
 
+## Listing by chat   (prefix CLS, CHG-012)
+- CLS-001 An approved owner or broker SHALL add a property for sale or rent in WhatsApp, answering only the questions its type needs, in English or Hindi. Priority: Must
+- CLS-002 Every answer SHALL be saved at once, and an unfinished listing SHALL be picked up where it stopped. Priority: Must
+- CLS-003 The place SHALL come from a location pin or a typed address. Priority: Must
+- CLS-004 Amounts, areas and dates SHALL be understood in everyday words. Priority: Must
+- CLS-005 Photos sent in chat SHALL pass the same checks as web uploads, with one answer per album. Priority: Must
+- CLS-006 A preview SHALL be shown, and nothing goes live before Publish. Priority: Must
+- CLS-007 A broker's chat listing SHALL be published only after the property owner agrees from their own number. Priority: Must
+- CLS-008 Publishing SHALL follow the web's checks and admin review, and the outcome SHALL be told on WhatsApp. Priority: Must
+- CLS-009 A live listing SHALL be changed, paused, renewed or marked sold or rented in plain words. Priority: Must
+- CLS-010 `my listings` SHALL show a person's listings and let them carry on with a draft. Priority: Must
+
 ## Selling and buying by chat   (CHG-010, Proposed; not built)
 Full wording and acceptance scenarios are in the specs named here. All are Priority: Must unless the spec says otherwise.
 - SON-01 to SON-11 Sellers and brokers SHALL list, price, document and change a sale property in WhatsApp: docs/plan/whatsapp-sales/sales-listing-chat.md (also SLG-01, SLG-02, SLG-07, SRO-01, SRO-02).
@@ -148,7 +160,7 @@ Full wording and acceptance scenarios are in the specs named here. All are Prior
 - BR-006 Phase 1 language: English. Money format Indian (₹42 lakh, ₹1.2 Cr, ₹14,000).
 
 ## Not in scope (Phase 1)
-WhatsApp listing, search and enquiry flows (only the foundation is in scope, CHG-009); buyers, buyer search, public listing pages and enquiries; payments and
+WhatsApp search and enquiry flows (CHG-010, not built); buyers, buyer search, public listing pages and enquiries; payments and
 subscriptions; admin editing or deleting listings and users, KYC; builder inventory; legal sync; loans; ads;
 AI writing aids; listing limits and freshness pings; Hindi UI.
 
@@ -200,12 +212,11 @@ AI writing aids; listing limits and freshness pings; Hindi UI.
 - A29 [ASSUMPTION] (CHG-007) Up to 5 matching listings are compared, newest first.
 - A30 [ASSUMPTION] (CHG-007) The admin's All listings includes drafts; everything there is read only.
 - B1 [ASSUMPTION] Raw WhatsApp events are kept 7 days for fault finding (CHG-009); the technical design gives no period.
-- B2 [ASSUMPTION] Flood limit: 30 messages a minute per person (CHG-009).
+- B2 [ASSUMPTION] Flood limit: 30 messages or 60 photos a minute per person (CHG-009, CHG-012).
 - B3 [ASSUMPTION] Quiet hours are 9 pm to 8 am India time (CHG-009); the technical design says only "at night".
 - B6 [NEEDS CLARIFICATION] The chat privacy notice is a plain-language draft; it needs a legal check, and the web app has no privacy page to link to yet (CHG-009).
 - B4 [ASSUMPTION] The Hindi bot and template wording is a first draft and needs a native review before launch (CHG-009).
 - B5 [ASSUMPTION] The free 1,000 service messages are counted per calendar month in India time (CHG-009); Meta's bill is the final word.
-- B7 [ASSUMPTION] "sold" can be undone for 10 minutes (CHG-010).
 - B8 [ASSUMPTION] After a seller steps into a chat, the assistant stays silent until handed back or 12 hours without a seller reply (CHG-010).
 - B9 [ASSUMPTION] A builder's selling points need admin approval before the assistant uses them (CHG-010).
 - B10 [ASSUMPTION] No morning summary is sent when there is nothing new (CHG-010).

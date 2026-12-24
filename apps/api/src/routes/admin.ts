@@ -145,6 +145,7 @@ export async function adminRoutes(app: FastifyInstance, d: AppDeps) {
       return !!u;
     });
     if (!done) return reply.code(409).send({ error: "This listing is no longer waiting for review" });
+    await tellListing(req, id, "listing_approved");
     return { status: "active" };
   });
 
@@ -235,9 +236,17 @@ export async function adminRoutes(app: FastifyInstance, d: AppDeps) {
       return !!u;
     });
     if (!done) return reply.code(409).send({ error: "This listing is no longer waiting for review" });
+    await tellListing(req, id, "listing_changes_needed", [...new Set(body.reasons), note].filter(Boolean).join("; "));
     return { status: "changes_needed" };
   });
 
+  /** CLS-008: the same for a decision about a listing. */
+  async function tellListing(req: FastifyRequest, listingId: number, template: "listing_approved" | "listing_changes_needed", why?: string) {
+    try {
+      const [l] = await sql`select l.ref, l.user_id, (select max(id) from listing_reviews where listing_id = l.id) as review from listings l where l.id = ${listingId}`;
+      await d.notifyUser?.(l.userId, { template, params: [l.ref, ...(why ? [why.slice(0, 300)] : [])], dedupeKey: `review:${l.review}` });
+    } catch (err) { req.log.error({ err }, "WhatsApp notice failed"); }
+  }
   /** CAC-006: a WhatsApp notice to the account's owner. The decision stands even if this fails. */
   async function tell(req: FastifyRequest, userId: number, template: "account_approved" | "account_rejected", reason?: string) {
     try {

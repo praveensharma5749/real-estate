@@ -1,4 +1,5 @@
-import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import sharp from "sharp";
 import type { Input, Reply } from "./types.js";
 
 /** The WhatsApp adapter: the only file that knows Meta's formats (WAC-005, WAC-008). */
@@ -116,7 +117,12 @@ export function toTemplate(name: string, language: string, params: string[], but
 export class SendError extends Error {
   constructor(message: string, readonly retry: boolean) { super(message); }
 }
-export interface WaClient { send(to: { phone?: string | null; waUserId?: string | null }, message: Record<string, unknown>): Promise<string> }
+const MAX_MEDIA = 10 * 1024 * 1024;
+export interface WaClient {
+  send(to: { phone?: string | null; waUserId?: string | null }, message: Record<string, unknown>): Promise<string>;
+  /** A photo or file someone sent. Meta's links are short-lived, so it is fetched at once. */
+  media(id: string): Promise<Buffer>;
+}
 
 // Meta error codes for "try later": API busy, app or number rate limits, pair rate limit, temporary failures.
 const TRY_LATER = new Set([1, 2, 4, 80007, 130429, 131000, 131016, 131056, 133004]);
@@ -140,10 +146,30 @@ export function cloudClient(c: { accessToken: string; phoneNumberId: string; gra
       const code = Number(json?.error?.code ?? 0);
       throw new SendError(`${code || res.status}: ${String(json?.error?.message ?? "no message id").slice(0, 300)}`, res.status === 429 || res.status >= 500 || TRY_LATER.has(code));
     },
+    async media(id) {
+      const get = async (u: string) => {
+        const res = await fetch(u, { headers: { authorization: `Bearer ${c.accessToken}` }, signal: AbortSignal.timeout(20_000) })
+          .catch((e: Error) => { throw new SendError(`network: ${e.message}`, true); });
+        if (!res.ok) throw new SendError(`media ${res.status}`, res.status === 429 || res.status >= 500);
+        return res;
+      };
+      const info: any = await (await get(`https://graph.facebook.com/${c.graphVersion}/${encodeURIComponent(id)}?phone_number_id=${c.phoneNumberId}`)).json();
+      if (typeof info?.url !== "string" || Number(info.file_size) > MAX_MEDIA) throw new SendError("media: no link, or larger than 10 MB", false);
+      return Buffer.from(await (await get(info.url)).arrayBuffer());
+    },
   };
 }
 
 /** WAC-010 local mode: nothing leaves this computer; replies are in `wa_messages` and shown in the log. */
 export const localClient = (show: (text: string) => void): WaClient => ({
   async send(_to, message) { show(JSON.stringify(message)); return `local-${randomUUID()}`; },
+  /** `pnpm bot:chat` has no camera: every "photo" is a different made-up picture. */
+  async media() {
+    const w = 800, h = 600, px = randomBytes(w * h * 3), blocks = randomBytes(90);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let k = 0; k < 3; k++) {
+      const at = (y * w + x) * 3 + k;
+      px[at] = Math.min(255, 20 + blocks[(Math.floor(y / 120) * 6 + Math.floor(x / 134)) * 3 + k] * 0.7 + px[at] / 6);
+    }
+    return sharp(px, { raw: { width: w, height: h, channels: 3 } }).jpeg().toBuffer();
+  },
 });

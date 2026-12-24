@@ -104,6 +104,20 @@ Utility · LST-07 listing sent back
 - Hindi: आपकी लिस्टिंग {{1}} में लाइव होने से पहले बदलाव चाहिए: {{2}}। मदद के लिए यहाँ लिखें।
 - Samples: {{1}} = 2 BHK in Vaishali Nagar (PR-100001); {{2}} = photo 3 looks AI-generated
 
+## owner_agreed
+Utility · BRK-03, SON-09 the property owner agreed
+
+- English: The property owner has agreed to your listing {{1}}. Type my listings to publish it.
+- Hindi: प्रॉपर्टी के मालिक ने आपकी लिस्टिंग {{1}} के लिए हाँ कह दी है। पब्लिश करने के लिए मेरी लिस्टिंग लिखें।
+- Samples: {{1}} = PR-100001
+
+## owner_refused
+Utility · BRK-03, SON-09 the property owner said no
+
+- English: The property owner did not agree to your listing {{1}}, so it will not go live. Type my listings to see it.
+- Hindi: प्रॉपर्टी के मालिक ने आपकी लिस्टिंग {{1}} के लिए मना किया है, इसलिए वह लाइव नहीं होगी। देखने के लिए मेरी लिस्टिंग लिखें।
+- Samples: {{1}} = PR-100001
+
 ## question_for_lister
 Utility · AI-03, OWN-15 question passed to the lister (missing from the brief's list)
 

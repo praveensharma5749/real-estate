@@ -6,7 +6,8 @@ import { requireUser } from "../auth.js";
 import { codeOf, idOf, loadMeta } from "../meta.js";
 import { CARD, CARD_FROM, checkPublish, load, prepare, save } from "../listings.js";
 import { BUCKET_DOCS, BUCKET_IMAGES } from "../storage.js";
-import { RESUBMITTED, findDuplicates, mediaState, normAddress, ownerComparisons, ownerReview, submitForReview } from "../review.js";
+import { changeStatus, duplicateView, publishListing, type PublishResult } from "../publish.js";
+import { findDuplicates, normAddress, ownerComparisons, ownerReview, submitForReview } from "../review.js";
 import type { Sql } from "../db.js";
 
 const IdParam = z.object({ id: z.coerce.number().int().positive() });
@@ -22,7 +23,6 @@ const ListQuery = z.object({
 export const PAGE_SIZE = 12;
 const StatusBody = z.object({ status: z.enum(["active", "inactive", "sold", "rented"]), confirm: z.boolean().optional() });
 const PublishBody = z.object({ confirm: z.boolean().optional() });
-const WAITING = "This listing is waiting for review";
 
 export async function listingRoutes(app: FastifyInstance, d: AppDeps) {
   const sql = d.sql;
@@ -110,7 +110,7 @@ export async function listingRoutes(app: FastifyInstance, d: AppDeps) {
       const moved = !was || was.localityId !== input.location.localityId || normAddress(was.address) !== normAddress(input.location.address);
       if (moved) dup = await findDuplicates(sql, id, req.user!.id, input);
       if (dup.matches.length && !confirm)
-        return reply.code(409).send({ needsReview: { reasons: dup.reasons, ...(await duplicateView(input, dup.matches)) } });
+        return reply.code(409).send({ needsReview: { reasons: dup.reasons, ...(await duplicateView(sql, meta, input, dup.matches)) } });
     }
     await sql.begin(async (tx) => {
       await save(tx as any, meta, id, input);
@@ -118,11 +118,6 @@ export async function listingRoutes(app: FastifyInstance, d: AppDeps) {
     });
     return { id, ref: l.ref, ...(dup.matches.length ? { status: "in_review" } : {}) };
   });
-
-  /** LST-024: what the user sees about possible duplicates. */
-  async function duplicateView(input: ListingInput, matches: Awaited<ReturnType<typeof findDuplicates>>["matches"]) {
-    return { ownDuplicate: matches.some((x) => x.own), duplicates: await ownerComparisons(sql, await loadMeta(sql), input, matches) };
-  }
 
   // LST-024: compare a listing tagged "Possibly duplicate" (owner only)
   app.get("/listings/:id/duplicates", async (req, reply) => {
@@ -142,37 +137,20 @@ export async function listingRoutes(app: FastifyInstance, d: AppDeps) {
     const l = await owned(id, req.user!.id, reply);
     if (!l) return;
     const { confirm } = PublishBody.parse(req.body ?? {});
-    return activate(id, req.user!.id, req.user!.role, confirm === true, reply);
+    return answer(await publishListing(sql, await loadMeta(sql), id, req.user!, confirm === true), reply);
   });
 
-  /**
-   * LST-013: complete → Active at once, unless a photo or the video is flagged (LST-020), another listing has the same
-   * address (LST-021) or the admin asked for changes (MNG-006). Then the user first sees the reasons, and on confirm the
-   * listing goes to In review.
-   */
-  async function activate(id: number, userId: number, role: "seller" | "broker", confirm: boolean, reply: FastifyReply) {
-    const meta = await loadMeta(sql);
-    const [cur] = await sql`select status_id from listings where id = ${id}`;
-    const current = codeOf(meta.statuses, cur.statusId);
-    if (current === "in_review") return reply.code(400).send({ error: "This listing is already waiting for review" });
-    const data = await load(sql, meta, id);
-    const errors = await checkPublish(sql, meta, id, data, role);
-    const media = await mediaState(sql, id);
-    if (media.videoFailed) errors.push({ field: "images", message: "The video could not be processed. Remove it or upload it again.", step: 6 } as any);
-    if (errors.length) return reply.code(400).send({ errors });
-    if (media.pending) return reply.code(409).send({ error: "Photo and video checks are still running. Try again in a minute." });
-    const reasons = [...media.reasons];
-    const dup = await findDuplicates(sql, id, userId, data);   // LST-021 / LST-022
-    reasons.push(...dup.reasons);
-    if (current === "changes_needed") reasons.push(RESUBMITTED);
-    if (!reasons.length) {
-      await sql`update listings set status_id = ${idOf(meta.statuses, "active")}, published_at = coalesce(published_at, now()) where id = ${id}`;
-      return { status: "active" };
+  /** Turns the outcome of publishing into the API's answers. */
+  const answer = (r: PublishResult, reply: FastifyReply) => {
+    switch (r.kind) {
+      case "refused": return reply.code(400).send({ error: r.error });
+      case "errors": return reply.code(400).send({ errors: r.errors });
+      case "checking": return reply.code(409).send({ error: "Photo and video checks are still running. Try again in a minute." });
+      case "needs_review": return { status: r.status, needsReview: { reasons: r.reasons, ownDuplicate: r.ownDuplicate, duplicates: r.duplicates } };
+      case "in_review": return { status: "in_review", reasons: r.reasons };
+      case "changed": return { status: r.status };
     }
-    if (!confirm) return { status: current, needsReview: { reasons, ...(await duplicateView(data, dup.matches)) } };
-    await sql.begin((tx) => submitForReview(tx as unknown as Sql, meta, id, "owner", reasons, dup.matches.map((x) => x.id)));
-    return { status: "in_review", reasons };
-  }
+  };
 
   // MNG-003
   app.post("/listings/:id/status", async (req, reply) => {
@@ -180,17 +158,7 @@ export async function listingRoutes(app: FastifyInstance, d: AppDeps) {
     const l = await owned(id, req.user!.id, reply);
     if (!l) return;
     const { status, confirm } = StatusBody.parse(req.body);
-    const meta = await loadMeta(sql);
-    const current = codeOf(meta.statuses, l.statusId);
-    const purpose = codeOf(meta.purposes, l.purposeId);
-    if (current === "in_review") return reply.code(400).send({ error: WAITING });            // MNG-003
-    if (current === "changes_needed") return reply.code(400).send({ error: "Make the changes, then submit the listing again from Review & publish" });
-    if (status === "active") return activate(id, req.user!.id, req.user!.role, confirm === true, reply);
-    if (current === "draft") return reply.code(400).send({ error: "Publish the draft first" });
-    if (status === "sold" && purpose !== "sale") return reply.code(400).send({ error: "Only a listing for sale can be marked sold" });
-    if (status === "rented" && purpose === "sale") return reply.code(400).send({ error: "Only a listing for rent or lease can be marked rented" });
-    await sql`update listings set status_id = ${idOf(meta.statuses, status)} where id = ${id}`;
-    return { status };
+    return answer(await changeStatus(sql, await loadMeta(sql), id, req.user!, status, confirm === true), reply);
   });
 
   // MNG-003 delete

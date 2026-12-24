@@ -78,7 +78,7 @@ Owners and brokers list a property for sale in WhatsApp. Shares its photo, locat
 - WHEN the seller writes "price 42 lakh" or "visits only Sunday"
 - THEN the bot shows the change, asks to confirm, and it is live within one minute
 ### Scenario: sold
-- THEN "sold" hides the listing at once, without waiting for a confirmation; "undo" within 10 minutes brings it back [ASSUMPTION B7]
+- THEN "sold" hides the listing at once, without waiting for a confirmation; "renew" brings it back (CLS-009)
 ### Scenario: token received
 - THEN buyers see "Token received"; the listing stays visible and no new visits are offered [NEEDS CLARIFICATION: hide it instead?]
 ### Scenario: several listings
@@ -110,4 +110,5 @@ Owners and brokers list a property for sale in WhatsApp. Shares its photo, locat
 ### Scenario: after publishing
 - THEN the seller gets the list of papers still missing for that type, in one message
 ## Change log
+- CHG-012 2026-12-23: the first part is built, see specs/listing-chat; SON-11 undo replaced by "renew"
 - CHG-010 2026-12-23: first version

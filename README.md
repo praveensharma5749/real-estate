@@ -3,7 +3,7 @@
 **Real Estate IQ** — Phase 1: a web platform where **property owners (sellers) and brokers** register, list residential,
 commercial and land properties for **sale, rent or lease** through a 7-step wizard, and manage them
 from a dashboard. An admin console reviews flagged listings, possible duplicates and new accounts.
-No buyer side, enquiries or payments in this phase. The WhatsApp bot has its foundation only (CHG-009).
+No buyer side, enquiries or payments in this phase. On WhatsApp, owners and brokers can sign up and list by chat (CHG-009, CHG-011, CHG-012).
 
 Requirements: [docs/product/prd.md](docs/product/prd.md) · Specs: [specs/](specs/) ·
 Plan: [docs/plan/phase1-plan.md](docs/plan/phase1-plan.md) · Decisions: [docs/architecture/adr/](docs/architecture/adr/)
@@ -26,7 +26,8 @@ pnpm dev:web           # web on http://localhost:3000   (separate terminal)
 - Property video (one per listing, up to 2 minutes and 100 MB) is converted with the bundled ffmpeg; nothing to install.
 - AI-generated check (LST-020): put a free Gemini key from Google AI Studio in `apps/api/.env` as `GEMINI_API_KEY` (optional `GEMINI_MODEL`, default `gemini-3.5-flash-lite`; `gemini-flash-latest` was often overloaded on the free tier). Without a key every photo and video is marked "AI check could not run" and the listing goes to the admin.
 - WhatsApp bot (CHG-009, ADR-0010): works locally with no Meta account. Start the API, then `pnpm bot:chat` in another terminal and write "hi".
-  Nothing is sent; `pnpm bot:chat 919800000002` is another person. For Meta's test number set the four `WHATSAPP_*` values in `apps/api/.env`
+  Nothing is sent; SMS codes appear in the API's log; write "photo" for a made-up picture and "pin 26.91 75.74" for a location.
+  New accounts wait for you under Admin → Accounts. `pnpm bot:chat 919800000002` is another person. For Meta's test number set the four `WHATSAPP_*` values in `apps/api/.env`
   and point Meta's webhook (field `messages`) at `https://<public address>/webhooks/whatsapp`.
 - WhatsApp templates: wording in `apps/api/src/bot/templates.ts`; `pnpm bot:templates` writes the submission sheet [docs/whatsapp-templates.md](docs/whatsapp-templates.md).
 - Database (Supabase Studio): **http://localhost:54323/project/default/database/schemas?schema=public** for the diagram, **/project/default/editor** for tables and rows. Written diagram: [docs/architecture/data-model.md](docs/architecture/data-model.md).
@@ -42,7 +43,8 @@ pnpm dev:web           # web on http://localhost:3000   (separate terminal)
 
 ## Before launch
 - WhatsApp: payment method on file in WhatsApp Manager and billing currency checked; templates approved and marked in `wa_templates`; Hindi wording
-  and the privacy notice reviewed (PRD B4, B6); `BOT_TEAM_EMAIL` set; `DATABASE_URL` a direct or session connection (ADR-0010).
+  and the privacy notice reviewed (PRD B4, B6); `BOT_TEAM_EMAIL` and `WHATSAPP_NUMBER` set; an SMS service chosen and
+  connected in `apps/api/src/bot/start.ts` (ADR-0011; until then chat sign-up is off in production); `DATABASE_URL` a direct or session connection (ADR-0010).
 - Real email: put SMTP settings in `apps/api/.env` (names in `apps/api/.env.example`).
 - Map tiles: OpenStreetMap's public tiles are for development only (assumption A5).
 - Address lookup: point `GEOCODER_URL` at your own Nominatim (ADR-0008); the public server is for development only.

@@ -19,4 +19,4 @@ A chat account cannot add an email or password on the web yet: Account asks for 
 - [x] Web: /chat-login, /link-chat; admin and account pages allow an empty email
 - [x] Deleting an account now also removes its video files (they were left in storage before)
 ## Proof
-18 tests in test/chat-accounts.test.ts; full run in CHG-012.
+18 tests in test/chat-accounts.test.ts; full run and browser check in CHG-012.

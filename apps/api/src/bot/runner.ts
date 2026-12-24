@@ -2,8 +2,9 @@ import type { FastifyBaseLogger } from "fastify";
 import type { AppDeps } from "../deps.js";
 import type { Sql } from "../db.js";
 import { deleteUser } from "../users.js";
-import { begin, isSecret, plain, setLang, turn, type Flows, type Session, type StepCtx, type Turn } from "./engine.js";
-import { FLOWS, consent, saveConsent } from "./flows.js";
+import { back, begin, isSecret, plain, setLang, turn, type Flows, type Session, type StepCtx, type Turn } from "./engine.js";
+import { FLOWS, consent, intentOf, saveConsent } from "./flows.js";
+import { plainChange } from "./listing.js";
 import { accountOf, chatLink } from "./signup.js";
 import type { SmsSender } from "./sms.js";
 import { costOf, decide, planNotification, type Notification } from "./notify.js";
@@ -34,7 +35,7 @@ export interface Bot {
 const SEC = 1000, MIN = 60 * SEC, DAY = 24 * 60 * MIN;
 const EVENT_WAITS = [2 * SEC, 5 * SEC, 15 * SEC, 30 * SEC];          // 5 tries in about a minute
 const SEND_WAITS = [5 * SEC, 40 * SEC, 2 * MIN, 10 * MIN];           // 5 tries in about 13 minutes
-export const FLOOD_LIMIT = 30;
+export const FLOOD_LIMIT = 30, PHOTO_LIMIT = 60;
 const RAW_EVENT_DAYS = 7, CHAT_MONTHS = 12;                          // WAC-010
 const RANK: Record<string, number> = { queued: 0, sent: 1, delivered: 2, read: 3, played: 3 };
 
@@ -42,6 +43,7 @@ const RANK: Record<string, number> = { queued: 0, sent: 1, delivered: 2, read: 3
 const COMMANDS = new Map(Object.entries({
   menu: "menu", help: "help", stop: "stop", start: "start", agent: "agent", login: "login", "my data": "my data", "delete me": "delete me",
   "मेनू": "menu", "मेन्यू": "menu", "मदद": "help", "बंद": "stop", "बंद करो": "stop", "शुरू": "start", "एजेंट": "agent", "लॉगिन": "login",
+  back: "back", "पीछे": "back", "my listings": "my listings", "मेरी लिस्टिंग": "my listings",
   "मेरा डेटा": "my data", "मेरा डेटा हटाओ": "delete me",
 }).map(([k, v]) => [k.normalize("NFC"), v]));
 export function commandOf(input: Input): string | undefined {
@@ -158,8 +160,16 @@ export function createBot(d: BotDeps): Bot {
       }
       case "my data": return say(await myData(c, contact));
       case "delete me": return begin(flows, "delete", c);
-      default: return turn(flows, "start", session, input, c);
+      case "back": { const r = await back(flows, session, c); if (r) return r; break; }
+      case "my listings": return begin(flows, "mine", c);
     }
+    // CLS-007: the property owner opens the broker's link
+    const code = input.type === "text" ? /^owner ([a-z0-9]{8})$/.exec(plain(input.text))?.[1] : undefined;
+    if (code && flows.owner) return begin(flows, "owner", c, { code: code.toUpperCase() });
+    // CLS-009: "rent 18000" or "sold", when no other question is open
+    const idle = !session || (session.flow === "start" && session.step === "menu");
+    const change = idle && flows.edit && input.type === "text" && !intentOf(input.text) ? await plainChange(flows, c, input) : null;
+    return change ?? turn(flows, "start", session, input, c);
   }
 
   const loadSession = async (tx: Sql, id: number) =>
@@ -184,9 +194,11 @@ export function createBot(d: BotDeps): Bot {
     const [contact] = await tx`select * from wa_contacts where id = ${contactId}`;
     if (!input || contact.blockedAt || contact.eraseRequestedAt) return finish();
 
-    const [flood] = await tx`select count(*)::int as n from wa_events where contact_id = ${contactId} and id <= ${e.id} and received_at > ${new Date(e.receivedAt.getTime() - MIN)}`;
-    if (flood.n > FLOOD_LIMIT) {
-      if (flood.n === FLOOD_LIMIT + 1) await queueReply(tx, contactId, { type: "text", text: T[contact.language as Lang].slowDown });
+    const photo = e.payload.type === "image", limit = photo ? PHOTO_LIMIT : FLOOD_LIMIT;
+    const [flood] = await tx`select count(*)::int as n from wa_events where contact_id = ${contactId} and id <= ${e.id} and received_at > ${new Date(e.receivedAt.getTime() - MIN)}
+      and (payload->>'type' is not distinct from 'image') = ${photo}`;
+    if (flood.n > limit) {
+      if (flood.n === limit + 1) await queueReply(tx, contactId, { type: "text", text: T[contact.language as Lang].slowDown });
       return finish(isSecret(flows, await loadSession(tx, contactId)));
     }
 
